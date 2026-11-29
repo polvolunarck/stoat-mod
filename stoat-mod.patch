@@ -1489,34 +1489,34 @@ index 83ec4416..d81f1e4a 100644
      }
  }
 diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt
-index e6f1a424..2edf212f 100644
+index e6f1a424..4f96fd97 100644
 --- a/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt
 +++ b/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt
-@@ -60,6 +60,7 @@ import kotlinx.serialization.SerialName
- import kotlinx.serialization.Serializable
- import kotlinx.serialization.cbor.Cbor
- import kotlinx.serialization.json.Json
-+import kotlin.concurrent.atomics.AtomicBoolean
- import kotlin.concurrent.atomics.AtomicReference
- import kotlin.concurrent.atomics.ExperimentalAtomicApi
- import kotlin.time.Duration
-@@ -159,6 +160,7 @@ object StoatAPI {
+@@ -159,6 +159,15 @@ object StoatAPI {
  
      private var socketCoroutine: Job? = null
      private var pingCoroutine: Job? = null
-+    private val realtimePaused = AtomicBoolean(false)
++    private val realtimePaused = AtomicReference(false)
++
++    private fun setRealtimePaused(paused: Boolean) {
++        while (true) {
++            val current = realtimePaused.load()
++            if (realtimePaused.compareAndSet(current, paused)) return
++        }
++    }
++
      private val reconnectRequestJob = AtomicReference<Job?>(null)
      private val socketRestartMutex = Mutex()
      private val socketScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-@@ -167,6 +169,7 @@ object StoatAPI {
+@@ -167,6 +176,7 @@ object StoatAPI {
  
      fun setSessionHeader(token: String) {
          sessionToken = token
-+        if (token.isNotEmpty()) realtimePaused.store(false)
++        if (token.isNotEmpty()) setRealtimePaused(false)
      }
  
      fun setSessionId(id: String) {
-@@ -248,7 +251,8 @@ object StoatAPI {
+@@ -248,7 +258,8 @@ object StoatAPI {
      }
  
      fun requestReconnect(reason: String) {
@@ -1526,7 +1526,7 @@ index e6f1a424..2edf212f 100644
  
          // Started lazily so a request that loses the race to claim the slot never runs.
          val job = socketScope.launch(start = CoroutineStart.LAZY) {
-@@ -268,6 +272,40 @@ object StoatAPI {
+@@ -268,6 +279,46 @@ object StoatAPI {
          }
      }
  
@@ -1536,9 +1536,15 @@ index e6f1a424..2edf212f 100644
 +     */
 +    fun pauseRealtime(reason: String) {
 +        if (sessionToken.isEmpty()) return
-+        realtimePaused.store(true)
++        setRealtimePaused(true)
 +        Logger.d { "Pausing realtime connection: $reason" }
-+        reconnectRequestJob.getAndSet(null)?.cancel()
++        while (true) {
++            val pendingReconnect = reconnectRequestJob.load() ?: break
++            if (reconnectRequestJob.compareAndSet(pendingReconnect, null)) {
++                pendingReconnect.cancel()
++                break
++            }
++        }
 +        pingCoroutine?.cancel()
 +        pingCoroutine = null
 +        socketCoroutine?.cancel()
@@ -1549,7 +1555,7 @@ index e6f1a424..2edf212f 100644
 +    /** Restarts realtime networking after [pauseRealtime], or repairs a stale connection. */
 +    fun resumeRealtime(reason: String) {
 +        if (sessionToken.isEmpty()) return
-+        realtimePaused.store(false)
++        setRealtimePaused(false)
 +        if (
 +            RealtimeSocket.disconnectionState == DisconnectionState.Connected &&
 +            !RealtimeSocket.isConnectionStale() &&
@@ -1567,11 +1573,11 @@ index e6f1a424..2edf212f 100644
      fun onAppForegrounded(backgroundDuration: Duration) {
          if (
              shouldReconnectOnForeground(
-@@ -324,6 +362,7 @@ object StoatAPI {
+@@ -324,6 +375,7 @@ object StoatAPI {
          selfId = null
          sessionToken = ""
          sessionId = ""
-+        realtimePaused.store(false)
++        setRealtimePaused(false)
  
          userCache.clear()
          serverCache.clear()
