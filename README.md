@@ -13,17 +13,17 @@
 | Arquivo | O que foi modificado |
 |---|---|
 | [`app/build.gradle.kts`](app/build.gradle.kts) | Dependência `org.unifiedpush.android:connector:3.3.6` |
-| [`app/src/main/AndroidManifest.xml`](app/src/main/AndroidManifest.xml) | Permissão `FOREGROUND_SERVICE_SPECIAL_USE`, serviço keep-alive e serviço `UnifiedPushService` |
-| [`app/src/main/java/chat/stoat/services/RealtimeKeepAliveService.kt`](app/src/main/java/chat/stoat/services/RealtimeKeepAliveService.kt) | **Novo**: serviço em primeiro plano ("Stoat conectado") que mantém o websocket vivo; `START_STICKY` |
+| [`app/src/main/AndroidManifest.xml`](app/src/main/AndroidManifest.xml) | Declara somente o serviço `UnifiedPushService` (o keep-alive foi removido) |
 | [`app/src/main/java/chat/stoat/c2dm/UnifiedPushService.kt`](app/src/main/java/chat/stoat/c2dm/UnifiedPushService.kt) | **Novo**: recebe o Web Push do distribuidor (ntfy), registra o endpoint no Stoat com a chave VAPID do servidor e mostra a notificação estilo Discord com o app fechado |
-| [`app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt`](app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt) | Canal `chat.stoat.keepalive` com `IMPORTANCE_MIN` (notificação fixa sem som) |
+| [`core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt`](core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt) | `pauseRealtime()` fecha o websocket e para os pings; `resumeRealtime()` reconecta; pedidos de reconexão são ignorados enquanto pausado |
+| [`core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt`](core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt) | 15s depois que o app sai de primeiro plano, pausa o realtime; ao voltar, cancela o timer e retoma |
 | [`app/src/main/java/chat/stoat/c2dm/HandlerService.kt`](app/src/main/java/chat/stoat/c2dm/HandlerService.kt) | Push robusto: não descarta mensagem por falta de `image`/`body`, monta a notificação fora da main thread, `onNewToken` à prova de falha, filtro por nível de notificação, `postMessageNotification()` compartilhada |
-| [`app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt`](app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt) | `fetchToken()` + `subscribePush()` no login e em toda abertura do chat; `fcmToken` só após subscribe OK; **notificação local** via websocket com filtro por servidor; inicia o keep-alive após o login |
+| [`app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt`](app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt) | `fetchToken()` + `subscribePush()` no login e em toda abertura do chat; `fcmToken` só após subscribe OK; **notificação local** via websocket com filtro por servidor |
 | [`app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt`](app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt) | Toggle que explica por que o push está desligado, botão para escolher o distribuidor UnifiedPush + **correção do texto sobreposto** (`Column` no `supportingContent`) |
-| [`app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt`](app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt) e [`MainActivity.kt`](app/src/main/java/chat/stoat/activities/MainActivity.kt) | Parar o serviço keep-alive no logout |
+| [`app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt`](app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt) e [`MainActivity.kt`](app/src/main/java/chat/stoat/activities/MainActivity.kt) | Limpeza do logout sem serviço em primeiro plano |
 | [`core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt`](core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt) | `NotificationLevel` (`all` / `mention` / `none` / `muted`), `shouldNotify()` e `setServerLevel()` (salvo nas configurações sincronizadas da conta) |
 | [`app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt`](app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt) | Seletor **Todas as mensagens / Apenas @menções / Nada** no menu de contexto do servidor |
-| [`shared/src/commonMain/composeResources/values/strings.xml`](shared/src/commonMain/composeResources/values/strings.xml) e [`values-pt-rBR/strings.xml`](shared/src/commonMain/composeResources/values-pt-rBR/strings.xml) | Textos novos (erro de push, níveis de notificação, keep-alive) |
+| [`shared/src/commonMain/composeResources/values/strings.xml`](shared/src/commonMain/composeResources/values/strings.xml) e [`values-pt-rBR/strings.xml`](shared/src/commonMain/composeResources/values-pt-rBR/strings.xml) | Textos novos (erro de push, níveis de notificação); textos do keep-alive removidos |
 
 Também está aqui o **patch completo** dessas alterações:
 **[`stoat-mod.patch`](stoat-mod.patch)** (diff contra o original).
@@ -36,9 +36,8 @@ cd for-android
 git apply /caminho/para/stoat-mod.patch        # se reclamar: git apply --3way stoat-mod.patch
 ```
 
-Ou, mais simples: **copie os arquivos deste repositório por cima do clone
-original** — os caminhos são idênticos (incluindo o arquivo novo
-`RealtimeKeepAliveService.kt`).
+Aplique sempre o patch: ele contém inclusive a exclusão do antigo
+`RealtimeKeepAliveService.kt`.
 
 Depois é só buildar:
 
@@ -59,11 +58,13 @@ O `google-services.json` do projeto original é um **placeholder**: o Firebase
 não registra o aparelho e, mesmo com outro projeto Firebase, o servidor do
 Stoat envia pushes com as **credenciais dele**. Por isso:
 
-- as notificações são geradas **localmente** a partir dos frames do websocket;
-- o **serviço em primeiro plano** mantém o processo (e o websocket) vivo em
-  segundo plano, com uma notificação fixa "Stoat conectado";
+- com o app aberto, as notificações são geradas **localmente** a partir dos
+  frames do websocket;
+- **não há mais serviço em primeiro plano**: 15 segundos depois que você sai do
+  app, o websocket é fechado de propósito. Assim o servidor te considera
+  offline e passa a enviar o push via UnifiedPush/ntfy;
 - no celular, abra **Configurações → Apps → Stoat → Bateria → Sem restrições**
-  (senão o Doze corta a rede com a tela apagada).
+  e faça o mesmo pelo **ntfy** (senão o Doze corta a entrega).
 
 ### 📵 Notificações com o app totalmente fechado (UnifiedPush / ntfy)
 
@@ -103,8 +104,8 @@ também vale no Stoat pelo navegador.
 - **Notificações locais estilo Discord** (MessagingStyle com avatar, responder,
   marcar como lida) para mensagens recebidas pelo websocket quando você não
   está olhando aquele canal — nunca para suas próprias mensagens.
-- **Keep-alive do websocket** via serviço em primeiro plano, para as
-  notificações locais continuarem chegando com a tela apagada.
+- **Sem keep-alive**: o websocket é desconectado 15s após sair do app e
+  reconectado ao voltar, para o servidor usar o Web Push.
 - **UnifiedPush/ntfy**: endpoint Web Push inscrito no Stoat com a chave VAPID
   oficial; notificação estilo Discord mesmo com o app fechado.
 - **Níveis de notificação por servidor** aplicados tanto ao websocket quanto

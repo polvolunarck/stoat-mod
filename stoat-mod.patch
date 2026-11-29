@@ -17,31 +17,13 @@ index d06a7fc2..13471af4 100644
  
      debugImplementation(libs.chucker)
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index b5c2a919..7ef37901 100644
+index b5c2a919..776ac169 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
-@@ -12,6 +12,7 @@
-     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
-     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
- 
-     <!-- Up to Android 10, we need the following to take photos from the camera. -->
-     <uses-permission
-@@ -71,6 +72,25 @@
+@@ -71,6 +71,15 @@
              android:exported="false"
              android:foregroundServiceType="phoneCall|microphone" />
  
-+        <!-- Keeps the realtime websocket alive so local message notifications keep arriving. -->
-+        <service
-+            android:name=".services.RealtimeKeepAliveService"
-+            android:exported="false"
-+            android:foregroundServiceType="specialUse">
-+            <property
-+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-+                android:value="Keeps the chat connection open to deliver messages" />
-+        </service>
-+
 +        <!-- Receives Web Push messages forwarded by a UnifiedPush distributor (e.g. ntfy). -->
 +        <service
 +            android:name=".c2dm.UnifiedPushService"
@@ -54,64 +36,6 @@ index b5c2a919..7ef37901 100644
          <receiver
              android:name=".c2dm.ReplyReceiver"
              android:exported="false" />
-diff --git a/app/src/main/java/chat/stoat/activities/MainActivity.kt b/app/src/main/java/chat/stoat/activities/MainActivity.kt
-index 04fc9984..c14fae3f 100644
---- a/app/src/main/java/chat/stoat/activities/MainActivity.kt
-+++ b/app/src/main/java/chat/stoat/activities/MainActivity.kt
-@@ -89,6 +89,7 @@ import chat.stoat.internals.toStoatWebLinkOrNull
- import chat.stoat.material.EasingTokens
- import chat.stoat.persistence.KVStorage
- import chat.stoat.platform.StoatAppTheme
-+import chat.stoat.services.RealtimeKeepAliveService
- import chat.stoat.screens.DefaultDestinationScreen
- import chat.stoat.screens.about.AboutScreen
- import chat.stoat.screens.about.AttributionScreen
-@@ -296,6 +297,7 @@ class MainActivityViewModel(
-             kvStorage.remove("selfId")
-             kvStorage.remove("selfName")
-             kvStorage.remove("selfAvatarUrl")
-+            RealtimeKeepAliveService.stop(context)
-             startWithDestination("login/greeting")
-         }
-     }
-diff --git a/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt b/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt
-index 727fd98a..1d12ecd0 100644
---- a/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt
-+++ b/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt
-@@ -13,6 +13,7 @@ import chat.stoat.shared.resources.notification_channel_group_conversations
- import chat.stoat.shared.resources.notification_channel_group_social
- import chat.stoat.shared.resources.notification_channel_group_voice
- import chat.stoat.shared.resources.notification_channel_messages
-+import chat.stoat.shared.resources.notification_channel_keepalive
- import chat.stoat.shared.resources.notification_channel_messages_description
- import chat.stoat.shared.resources.notification_channel_ongoing_call
- import chat.stoat.shared.resources.notification_channel_ongoing_call_description
-@@ -34,6 +35,8 @@ class ChannelRegistrator(val context: Context) {
- 
-         const val CHANNEL_ID_GROUP_VOICE = "chat.stoat.voice"
-         const val CHANNEL_ID_GROUP_VOICE_ONGOING = "chat.stoat.voice.ongoing"
-+
-+        const val CHANNEL_ID_KEEPALIVE = "chat.stoat.keepalive"
-     }
- 
-     private val notificationManager =
-@@ -96,6 +99,16 @@ class ChannelRegistrator(val context: Context) {
-                 enableVibration(false)
-             }
-         )
-+        notificationManager.createNotificationChannel(
-+            NotificationChannel(
-+                CHANNEL_ID_KEEPALIVE,
-+                getStringBlocking(Res.string.notification_channel_keepalive),
-+                NotificationManager.IMPORTANCE_MIN
-+            ).apply {
-+                setSound(null, null)
-+                enableVibration(false)
-+            }
-+        )
-     }
- 
-     fun register() {
 diff --git a/app/src/main/java/chat/stoat/c2dm/HandlerService.kt b/app/src/main/java/chat/stoat/c2dm/HandlerService.kt
 index b9cdd553..d3425086 100644
 --- a/app/src/main/java/chat/stoat/c2dm/HandlerService.kt
@@ -955,7 +879,7 @@ index 00000000..20bb99d4
 +    }
 +}
 diff --git a/app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt b/app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt
-index 6fed25da..56447f41 100644
+index 6fed25da..47f9866d 100644
 --- a/app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt
 +++ b/app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt
 @@ -67,13 +67,17 @@ import chat.stoat.api.StoatAPI
@@ -976,7 +900,7 @@ index 6fed25da..56447f41 100644
  import chat.stoat.callbacks.Action
  import chat.stoat.callbacks.ActionChannel
  import chat.stoat.composables.chat.DisconnectedNotice
-@@ -81,12 +85,15 @@ import chat.stoat.composables.screens.chat.drawer.ChannelSideDrawer
+@@ -81,10 +85,12 @@ import chat.stoat.composables.screens.chat.drawer.ChannelSideDrawer
  import chat.stoat.core.designsystem.icons.StoatIcons
  import chat.stoat.core.designsystem.icons.painter
  import chat.stoat.core.model.data.STOAT_FILES
@@ -988,11 +912,8 @@ index 6fed25da..56447f41 100644
 +import chat.stoat.internals.extensions.getStringBlocking
  import chat.stoat.internals.extensions.zero
  import chat.stoat.persistence.KVStorage
-+import chat.stoat.services.RealtimeKeepAliveService
  import chat.stoat.screens.chat.dialogs.safety.ReportMessageDialog
- import chat.stoat.screens.chat.dialogs.safety.ReportServerDialog
- import chat.stoat.screens.chat.dialogs.safety.ReportUserDialog
-@@ -101,6 +108,8 @@ import chat.stoat.shared.resources.notice_platform_mod_dm_acknowledge
+@@ -101,6 +107,8 @@ import chat.stoat.shared.resources.notice_platform_mod_dm_acknowledge
  import chat.stoat.shared.resources.notice_platform_mod_dm_description
  import chat.stoat.shared.resources.notice_platform_mod_dm_title
  import chat.stoat.shared.resources.ok
@@ -1001,7 +922,7 @@ index 6fed25da..56447f41 100644
  import chat.stoat.sheets.AddServerSheet
  import chat.stoat.sheets.EarlyAccessSheet
  import chat.stoat.sheets.EmoteInfoSheet
-@@ -116,9 +125,11 @@ import chat.stoat.sheets.spark.SwipeToReplySparkSheet
+@@ -116,9 +124,11 @@ import chat.stoat.sheets.spark.SwipeToReplySparkSheet
  import com.google.android.gms.tasks.OnCompleteListener
  import com.google.firebase.messaging.FirebaseMessaging
  import io.sentry.Sentry
@@ -1013,16 +934,10 @@ index 6fed25da..56447f41 100644
  import kotlinx.datetime.Clock
  import kotlinx.datetime.Instant
  import logcat.LogPriority
-@@ -187,6 +198,17 @@ class ChatRouterViewModel(
+@@ -187,6 +197,11 @@ class ChatRouterViewModel(
                      user.avatar?.id?.let { "$STOAT_FILES/avatars/$it" } ?: "")
              }
  
-+            // Keep the websocket alive for local notifications while logged in.
-+            // FCM push is unavailable in this build (placeholder google-services.json).
-+            if (kvStorage.get("sessionToken") != null) {
-+                runCatching { RealtimeKeepAliveService.start(context.applicationContext) }
-+            }
-+
 +            // Always (re)subscribe when the chat opens -- after login and on
 +            // every later start -- as long as notification permission is
 +            // granted, not only when the permission was previously missing.
@@ -1031,7 +946,7 @@ index 6fed25da..56447f41 100644
              val pendingNavigation = NotificationDeepLink.pendingNavigation.value
              if (pendingNavigation != null) {
                  consumePendingNavigation(pendingNavigation)
-@@ -260,8 +282,25 @@ class ChatRouterViewModel(
+@@ -260,8 +275,25 @@ class ChatRouterViewModel(
          }
      }
  
@@ -1057,7 +972,7 @@ index 6fed25da..56447f41 100644
          FirebaseMessaging.getInstance().token.addOnCompleteListener(
              OnCompleteListener { task ->
                  if (!task.isSuccessful) {
-@@ -272,8 +311,46 @@ class ChatRouterViewModel(
+@@ -272,8 +304,46 @@ class ChatRouterViewModel(
  
                  val token = task.result
                  viewModelScope.launch {
@@ -1106,7 +1021,7 @@ index 6fed25da..56447f41 100644
                  }
              }
          )
-@@ -286,6 +363,78 @@ class ChatRouterViewModel(
+@@ -286,6 +356,78 @@ class ChatRouterViewModel(
          }
      }
  
@@ -1185,7 +1100,7 @@ index 6fed25da..56447f41 100644
      fun dismissEarlyAccessSpark() {
          showEarlyAccessSpark = false
          viewModelScope.launch {
-@@ -470,6 +619,21 @@ fun ChatRouterScreen(
+@@ -470,6 +612,21 @@ fun ChatRouterScreen(
              }
      }
  
@@ -1416,108 +1331,6 @@ index 21d9072d..649f91b5 100644
 +        )
      }
  }
-diff --git a/app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt b/app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt
-index 4c18ac2f..909d3df2 100644
---- a/app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt
-+++ b/app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt
-@@ -60,6 +60,7 @@ import chat.stoat.shared.resources.settings_feedback_description
- import chat.stoat.shared.resources.settings_language
- import chat.stoat.shared.resources.settings_notifications
- import chat.stoat.shared.resources.settings_profile
-+import chat.stoat.services.RealtimeKeepAliveService
- import chat.stoat.shared.resources.settings_sessions
- import kotlinx.coroutines.runBlocking
- import org.jetbrains.compose.resources.stringResource
-@@ -395,6 +396,7 @@ fun SettingsScreen(
-                             .testTag("settings_view_logout")
-                             .clickable {
-                                 viewModel.logout()
-+                                RealtimeKeepAliveService.stop(context)
-                                 navController.navigate("login/greeting") {
-                                     popUpTo("chat") {
-                                         inclusive = true
-diff --git a/app/src/main/java/chat/stoat/services/RealtimeKeepAliveService.kt b/app/src/main/java/chat/stoat/services/RealtimeKeepAliveService.kt
-new file mode 100644
-index 00000000..f1c72cde
---- /dev/null
-+++ b/app/src/main/java/chat/stoat/services/RealtimeKeepAliveService.kt
-@@ -0,0 +1,76 @@
-+package chat.stoat.services
-+
-+import android.app.PendingIntent
-+import android.app.Service
-+import android.content.Context
-+import android.content.Intent
-+import android.content.pm.ServiceInfo
-+import android.os.Build
-+import android.os.IBinder
-+import androidx.core.app.NotificationCompat
-+import androidx.core.app.ServiceCompat
-+import androidx.core.content.ContextCompat
-+import chat.stoat.R
-+import chat.stoat.activities.MainActivity
-+import chat.stoat.c2dm.ChannelRegistrator
-+import chat.stoat.c2dm.ChannelRegistrator.Companion.CHANNEL_ID_KEEPALIVE
-+import chat.stoat.internals.extensions.getStringBlocking
-+import chat.stoat.shared.resources.Res
-+import chat.stoat.shared.resources.keepalive_notification_text
-+import chat.stoat.shared.resources.keepalive_notification_title
-+
-+/**
-+ * Foreground service that keeps the process (and the realtime websocket) alive so local
-+ * message notifications keep arriving while the app is in the background.
-+ *
-+ * FCM push cannot work in this build (the bundled google-services.json is a placeholder and
-+ * the server sends pushes with its own Firebase credentials), so notifications are generated
-+ * locally from websocket frames. The websocket only stays connected while the process lives.
-+ */
-+class RealtimeKeepAliveService : Service() {
-+    override fun onBind(intent: Intent?): IBinder? = null
-+
-+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-+        ChannelRegistrator(this).register()
-+
-+        val openApp = PendingIntent.getActivity(
-+            this,
-+            0,
-+            Intent(this, MainActivity::class.java),
-+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-+        )
-+        val notification = NotificationCompat.Builder(this, CHANNEL_ID_KEEPALIVE)
-+            .setSmallIcon(R.drawable.ic_notification_monochrome)
-+            .setContentTitle(getStringBlocking(Res.string.keepalive_notification_title))
-+            .setContentText(getStringBlocking(Res.string.keepalive_notification_text))
-+            .setContentIntent(openApp)
-+            .setOngoing(true)
-+            .setPriority(NotificationCompat.PRIORITY_MIN)
-+            .build()
-+
-+        ServiceCompat.startForeground(
-+            this,
-+            NOTIFICATION_ID,
-+            notification,
-+            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-+        )
-+
-+        // Recreate the service if Android kills it, as long as the session is still logged in.
-+        return START_STICKY
-+    }
-+
-+    companion object {
-+        private const val NOTIFICATION_ID = 68
-+
-+        fun start(context: Context) {
-+            ContextCompat.startForegroundService(
-+                context,
-+                Intent(context, RealtimeKeepAliveService::class.java)
-+            )
-+        }
-+
-+        fun stop(context: Context) {
-+            context.stopService(Intent(context, RealtimeKeepAliveService::class.java))
-+        }
-+    }
-+}
 diff --git a/app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt b/app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt
 index c4f4f5c6..14f2c22e 100644
 --- a/app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt
@@ -1605,6 +1418,156 @@ index c4f4f5c6..14f2c22e 100644
 +
 +    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 +}
+diff --git a/core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt b/core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt
+index 83ec4416..ab119873 100644
+--- a/core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt
++++ b/core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt
+@@ -10,7 +10,13 @@ import androidx.lifecycle.LifecycleOwner
+ import androidx.lifecycle.ProcessLifecycleOwner
+ import chat.stoat.api.StoatAPI
+ import co.touchlab.kermit.Logger
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.launch
+ import kotlin.time.Duration.Companion.milliseconds
++import kotlin.time.Duration.Companion.seconds
+ 
+ /**
+  * Restarts realtime networking when the app returns into foreground or we get moved to a different
+@@ -20,6 +26,12 @@ class RealtimeConnectionMonitor(context: Context) : DefaultLifecycleObserver {
+     private val connectivityManager =
+         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+ 
++    private val backgroundScope = CoroutineScope(Dispatchers.Default)
++    private val lifecycleLock = Any()
++
++    @Volatile
++    private var appInForeground = true
++    private var pauseJob: Job? = null
+     private var backgroundedAtMillis: Long? = null
+     private var validatedNetwork: Network? = null
+     private var hasSeenValidatedNetwork = false
+@@ -67,14 +79,36 @@ class RealtimeConnectionMonitor(context: Context) : DefaultLifecycleObserver {
+     }
+ 
+     override fun onStart(owner: LifecycleOwner) {
++        synchronized(lifecycleLock) {
++            appInForeground = true
++            pauseJob?.cancel()
++            pauseJob = null
++        }
++
+         val backgroundedAt = backgroundedAtMillis ?: return
+         backgroundedAtMillis = null
+-        StoatAPI.onAppForegrounded(
++        val backgroundDuration =
+             (SystemClock.elapsedRealtime() - backgroundedAt).coerceAtLeast(0).milliseconds
+-        )
++        StoatAPI.resumeRealtime("app foregrounded after $backgroundDuration")
+     }
+ 
+     override fun onStop(owner: LifecycleOwner) {
+-        backgroundedAtMillis = SystemClock.elapsedRealtime()
++        synchronized(lifecycleLock) {
++            appInForeground = false
++            backgroundedAtMillis = SystemClock.elapsedRealtime()
++            pauseJob?.cancel()
++            pauseJob = backgroundScope.launch {
++                delay(BACKGROUND_PAUSE_DELAY)
++                synchronized(lifecycleLock) {
++                    if (!appInForeground) {
++                        StoatAPI.pauseRealtime("app backgrounded for $BACKGROUND_PAUSE_DELAY")
++                    }
++                }
++            }
++        }
++    }
++
++    companion object {
++        private val BACKGROUND_PAUSE_DELAY = 15.seconds
+     }
+ }
+diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt
+index e6f1a424..84b741c2 100644
+--- a/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt
++++ b/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt
+@@ -159,6 +159,7 @@ object StoatAPI {
+ 
+     private var socketCoroutine: Job? = null
+     private var pingCoroutine: Job? = null
++    @Volatile private var realtimePaused = false
+     private val reconnectRequestJob = AtomicReference<Job?>(null)
+     private val socketRestartMutex = Mutex()
+     private val socketScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+@@ -167,6 +168,7 @@ object StoatAPI {
+ 
+     fun setSessionHeader(token: String) {
+         sessionToken = token
++        if (token.isNotEmpty()) realtimePaused = false
+     }
+ 
+     fun setSessionId(id: String) {
+@@ -248,7 +250,8 @@ object StoatAPI {
+     }
+ 
+     fun requestReconnect(reason: String) {
+-        if (sessionToken.isEmpty()) return
++        // While paused the server must consider us offline so it falls back to Web Push.
++        if (sessionToken.isEmpty() || realtimePaused) return
+ 
+         // Started lazily so a request that loses the race to claim the slot never runs.
+         val job = socketScope.launch(start = CoroutineStart.LAZY) {
+@@ -268,6 +271,40 @@ object StoatAPI {
+         }
+     }
+ 
++    /**
++     * Closes the realtime websocket and stops pings so the Stoat server sees us as offline and
++     * switches notification delivery to Web Push (UnifiedPush/ntfy in this build).
++     */
++    fun pauseRealtime(reason: String) {
++        if (sessionToken.isEmpty()) return
++        realtimePaused = true
++        Logger.d { "Pausing realtime connection: $reason" }
++        reconnectRequestJob.getAndSet(null)?.cancel()
++        pingCoroutine?.cancel()
++        pingCoroutine = null
++        socketCoroutine?.cancel()
++        socketCoroutine = null
++        RealtimeSocket.updateDisconnectionState(DisconnectionState.Disconnected)
++    }
++
++    /** Restarts realtime networking after [pauseRealtime], or repairs a stale connection. */
++    fun resumeRealtime(reason: String) {
++        if (sessionToken.isEmpty()) return
++        realtimePaused = false
++        if (
++            RealtimeSocket.disconnectionState == DisconnectionState.Connected &&
++            !RealtimeSocket.isConnectionStale() &&
++            pingCoroutine?.isActive == true
++        ) {
++            Logger.d { "Realtime connection is still healthy; not reconnecting: $reason" }
++            return
++        }
++        Logger.d { "Resuming realtime connection: $reason" }
++        socketScope.launch {
++            startSocketOps()
++        }
++    }
++
+     fun onAppForegrounded(backgroundDuration: Duration) {
+         if (
+             shouldReconnectOnForeground(
+@@ -324,6 +361,7 @@ object StoatAPI {
+         selfId = null
+         sessionToken = ""
+         sessionId = ""
++        realtimePaused = false
+ 
+         userCache.clear()
+         serverCache.clear()
 diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt
 index f7c76759..218e08d7 100644
 --- a/core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt
@@ -1665,10 +1628,10 @@ index f7c76759..218e08d7 100644
 \ No newline at end of file
 +}
 diff --git a/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml b/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml
-index 15c6aa65..71c816bf 100644
+index 15c6aa65..810278e2 100644
 --- a/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml
 +++ b/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml
-@@ -81,6 +81,13 @@
+@@ -81,6 +81,10 @@
      <string name="message_field_placeholder_text">Conversar em #%1$s</string>
      <string name="message_field_placeholder_voice">Conversar em #%1$s</string>
      <string name="server_context_sheet_actions_mark_read">Marcar como lido</string>
@@ -1676,13 +1639,10 @@ index 15c6aa65..71c816bf 100644
 +    <string name="server_context_sheet_notifications_all">Todas as mensagens</string>
 +    <string name="server_context_sheet_notifications_mention">Apenas @menções</string>
 +    <string name="server_context_sheet_notifications_none">Nada</string>
-+    <string name="keepalive_notification_title">Stoat conectado</string>
-+    <string name="keepalive_notification_text">Recebendo mensagens em segundo plano</string>
-+    <string name="notification_channel_keepalive">Conexão</string>
      <string name="channel_context_sheet_actions_mark_read">Marcar como lido</string>
      <string name="report_submit_error_header">Erro</string>
      <string name="media_viewer_open">Abrir</string>
-@@ -843,6 +850,8 @@
+@@ -843,6 +847,8 @@
      <string name="settings_chat_hint_poorly_formed_settings_keys_key_server_folders">Pastas de servidor</string>
      <string name="settings_notifications_push">Notificações push</string>
      <string name="settings_notifications_system">Configurações do sistema</string>
@@ -1692,10 +1652,10 @@ index 15c6aa65..71c816bf 100644
      <string name="channel_settings_permissions_everyone_description">Permissões disponíveis sem qualquer cargo</string>
      <string name="channel_settings_permissions_role_description">Escolha se o canal permite, herda ou nega cada permissão.</string>
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index cfb879fa..44ad7f8c 100644
+index cfb879fa..a58e78d7 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
-@@ -486,6 +486,13 @@
+@@ -486,6 +486,10 @@
      <string name="server_context_sheet_actions_copy_id">Copy ID</string>
      <string name="server_context_sheet_actions_copy_id_copied">Copied server ID to clipboard</string>
      <string name="server_context_sheet_actions_mark_read">Mark as read</string>
@@ -1703,13 +1663,10 @@ index cfb879fa..44ad7f8c 100644
 +    <string name="server_context_sheet_notifications_all">All messages</string>
 +    <string name="server_context_sheet_notifications_mention">Only @mentions</string>
 +    <string name="server_context_sheet_notifications_none">Nothing</string>
-+    <string name="keepalive_notification_title">Stoat connected</string>
-+    <string name="keepalive_notification_text">Receiving messages in the background</string>
-+    <string name="notification_channel_keepalive">Connection</string>
      <string name="server_context_sheet_actions_leave">Leave</string>
      <string name="server_context_sheet_actions_leave_confirm">Leave %1$s?</string>
      <string name="server_context_sheet_actions_leave_confirm_eyebrow">Until you get invited back, you won't be able to rejoin.</string>
-@@ -946,6 +953,10 @@
+@@ -946,6 +950,10 @@
      <string name="settings_notifications_push_description">Receive notifications for new messages, mentions, and other updates, even when you're not actively using the app.</string>
      <string name="settings_notifications_system">System Settings</string>
      <string name="settings_notifications_system_description">Manage notification permissions and preferences from your device's system settings.</string>
