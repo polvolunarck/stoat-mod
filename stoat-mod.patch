@@ -1,0 +1,1314 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index b5c2a919..f72bb79d 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -12,6 +12,7 @@
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
++    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+ 
+     <!-- Up to Android 10, we need the following to take photos from the camera. -->
+     <uses-permission
+@@ -71,6 +72,16 @@
+             android:exported="false"
+             android:foregroundServiceType="phoneCall|microphone" />
+ 
++        <!-- Keeps the realtime websocket alive so local message notifications keep arriving. -->
++        <service
++            android:name=".services.RealtimeKeepAliveService"
++            android:exported="false"
++            android:foregroundServiceType="specialUse">
++            <property
++                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
++                android:value="Keeps the chat connection open to deliver messages" />
++        </service>
++
+         <receiver
+             android:name=".c2dm.ReplyReceiver"
+             android:exported="false" />
+diff --git a/app/src/main/java/chat/stoat/activities/MainActivity.kt b/app/src/main/java/chat/stoat/activities/MainActivity.kt
+index 04fc9984..c14fae3f 100644
+--- a/app/src/main/java/chat/stoat/activities/MainActivity.kt
++++ b/app/src/main/java/chat/stoat/activities/MainActivity.kt
+@@ -89,6 +89,7 @@ import chat.stoat.internals.toStoatWebLinkOrNull
+ import chat.stoat.material.EasingTokens
+ import chat.stoat.persistence.KVStorage
+ import chat.stoat.platform.StoatAppTheme
++import chat.stoat.services.RealtimeKeepAliveService
+ import chat.stoat.screens.DefaultDestinationScreen
+ import chat.stoat.screens.about.AboutScreen
+ import chat.stoat.screens.about.AttributionScreen
+@@ -296,6 +297,7 @@ class MainActivityViewModel(
+             kvStorage.remove("selfId")
+             kvStorage.remove("selfName")
+             kvStorage.remove("selfAvatarUrl")
++            RealtimeKeepAliveService.stop(context)
+             startWithDestination("login/greeting")
+         }
+     }
+diff --git a/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt b/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt
+index 727fd98a..1d12ecd0 100644
+--- a/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt
++++ b/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt
+@@ -13,6 +13,7 @@ import chat.stoat.shared.resources.notification_channel_group_conversations
+ import chat.stoat.shared.resources.notification_channel_group_social
+ import chat.stoat.shared.resources.notification_channel_group_voice
+ import chat.stoat.shared.resources.notification_channel_messages
++import chat.stoat.shared.resources.notification_channel_keepalive
+ import chat.stoat.shared.resources.notification_channel_messages_description
+ import chat.stoat.shared.resources.notification_channel_ongoing_call
+ import chat.stoat.shared.resources.notification_channel_ongoing_call_description
+@@ -34,6 +35,8 @@ class ChannelRegistrator(val context: Context) {
+ 
+         const val CHANNEL_ID_GROUP_VOICE = "chat.stoat.voice"
+         const val CHANNEL_ID_GROUP_VOICE_ONGOING = "chat.stoat.voice.ongoing"
++
++        const val CHANNEL_ID_KEEPALIVE = "chat.stoat.keepalive"
+     }
+ 
+     private val notificationManager =
+@@ -96,6 +99,16 @@ class ChannelRegistrator(val context: Context) {
+                 enableVibration(false)
+             }
+         )
++        notificationManager.createNotificationChannel(
++            NotificationChannel(
++                CHANNEL_ID_KEEPALIVE,
++                getStringBlocking(Res.string.notification_channel_keepalive),
++                NotificationManager.IMPORTANCE_MIN
++            ).apply {
++                setSound(null, null)
++                enableVibration(false)
++            }
++        )
+     }
+ 
+     fun register() {
+diff --git a/app/src/main/java/chat/stoat/c2dm/HandlerService.kt b/app/src/main/java/chat/stoat/c2dm/HandlerService.kt
+index b9cdd553..5f5b0920 100644
+--- a/app/src/main/java/chat/stoat/c2dm/HandlerService.kt
++++ b/app/src/main/java/chat/stoat/c2dm/HandlerService.kt
+@@ -1,6 +1,7 @@
+ package chat.stoat.c2dm
+ 
+ import android.app.PendingIntent
++import android.content.Context
+ import android.content.Intent
+ import android.content.pm.PackageManager
+ import android.graphics.Bitmap
+@@ -26,6 +27,7 @@ import chat.stoat.activities.MainActivity
+ import chat.stoat.api.internals.ULID
+ import chat.stoat.api.routes.channel.fetchSingleChannel
+ import chat.stoat.api.routes.push.subscribePush
++import chat.stoat.api.settings.NotificationSettingsProvider
+ import chat.stoat.c2dm.ChannelRegistrator.Companion.CHANNEL_ID_GROUP_CONVERSATIONS_MESSAGES
+ import chat.stoat.core.model.data.STOAT_FILES
+ import chat.stoat.internals.extensions.getStringBlocking
+@@ -38,6 +40,10 @@ import chat.stoat.shared.resources.message_context_sheet_actions_reply
+ import com.bumptech.glide.Glide
+ import com.google.firebase.messaging.FirebaseMessagingService
+ import com.google.firebase.messaging.RemoteMessage
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.launch
+ import kotlinx.coroutines.runBlocking
+ import logcat.LogPriority
+ import logcat.logcat
+@@ -81,10 +87,30 @@ object NotificationID {
+ }
+ 
+ class HandlerService : FirebaseMessagingService() {
++    companion object {
++        // Posts notifications off the main thread: the Glide `.get()` calls
++        // in the notification builder would otherwise block the main thread
++        // of `onMessageReceived`, risking an ANR when the app is
++        // backgrounded or closed.
++        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
++    }
++
+     override fun onNewToken(token: String) {
+         super.onNewToken(token)
+-        runBlocking {
+-            subscribePush(auth = token)
++        // Persist the rotated token first, so a failing subscribe call can
++        // never leave the app holding a token the server never saw.
++        runCatching {
++            runBlocking { KVStorage(this@HandlerService).set("fcmToken", token) }
++        }.onFailure { e ->
++            logcat(LogPriority.WARN) { "Saving rotated FCM token failed: $e" }
++        }
++
++        // The server may be unreachable right now; never let that escape and
++        // kill the FCM callback.
++        runCatching {
++            runBlocking { subscribePush(auth = token) }
++        }.onFailure { e ->
++            logcat(LogPriority.WARN) { "Subscribing rotated FCM token failed: $e" }
+         }
+     }
+ 
+@@ -97,244 +123,286 @@ class HandlerService : FirebaseMessagingService() {
+             return
+         }
+ 
+-        val authorId = data["author"] ?: run {
+-            logcat(LogPriority.ERROR) { "No author in message, abort" }
+-            return
++        // Cheap validation on the main thread. The rest of the work
++        // (database access, avatar loads, posting the notification) runs off
++        // the main thread, since the app may be in the background or closed.
++        for (key in listOf("author", "author_name", "channel", "message")) {
++            if (data[key].isNullOrEmpty()) {
++                logcat(LogPriority.ERROR) { "Missing $key in message, abort" }
++                return
++            }
+         }
+ 
+-        val body = data["body"] ?: run {
+-            logcat(LogPriority.ERROR) { "No body in message, abort" }
+-            return
++        scope.launch {
++            postPushNotification(fcmMessage)
+         }
++    }
+ 
+-        val image = data["image"] ?: run {
+-            logcat(LogPriority.WARN) { "No image in message, abort" }
+-            return
+-        }
++    private fun postPushNotification(fcmMessage: RemoteMessage) {
++        val data = fcmMessage.data
+ 
+-        val authorName = data["author_name"] ?: run {
+-            logcat(LogPriority.ERROR) { "No author name in message, abort" }
+-            return
+-        }
++        val authorId = data["author"]!!
++        val authorName = data["author_name"]!!
++        val channelId = data["channel"]!!
++        val messageId = data["message"]!!
++
++        // The server pushes all DMs/groups and mentions, but applies no notification
++        // levels, so the per-server setting has to be checked here too.
++        val dbChannel = Database(SqlStorage.driver).channelQueries
++            .findById(channelId).executeAsOneOrNull()
++        val isDmOrGroup = dbChannel?.channelType in listOf("DirectMessage", "Group")
++        // For server channels the server only pushes messages that mention us.
++        val mentionsSelf = !isDmOrGroup
++        if (!NotificationSettingsProvider.shouldNotify(
++                channelId, dbChannel?.server, isDmOrGroup, mentionsSelf
++            )
++        ) return
++
++        // `body` and `image` are optional on purpose: the server may omit
++        // them and we still want a notification (letter icon fallback).
++        val body = data["body"] ?: authorName
++        val image: String? = data["image"]
++
++        postMessageNotification(
++            context = this,
++            channelId = channelId,
++            messageId = messageId,
++            authorId = authorId,
++            authorName = authorName,
++            body = body,
++            image = image,
++        )
++    }
++}
+ 
+-        val channelId = data["channel"] ?: run {
+-            logcat(LogPriority.ERROR) { "No channel in message, abort" }
+-            return
+-        }
++/**
++ * Builds and posts the MessagingStyle notification for a single message.
++ *
++ * Shared by [HandlerService] (FCM push while the app is backgrounded or
++ * closed) and the in-app websocket listener (app in the foreground), so both
++ * paths show the same Discord-style notification. Blocking (Glide loads,
++ * database reads): call it off the main thread.
++ */
++internal fun postMessageNotification(
++    context: Context,
++    channelId: String,
++    messageId: String,
++    authorId: String,
++    authorName: String,
++    body: String,
++    image: String?,
++) {
++    val messageTimestamp = ULID.asTimestamp(messageId)
++
++    val db = Database(SqlStorage.driver)
++
++    fun serverPrefix(serverId: String?): String? {
++        if (serverId == null) return null
++        return db.serverQueries.findById(serverId).executeAsOneOrNull()?.name
++    }
+ 
+-        val messageId = data["message"] ?: run {
+-            logcat(LogPriority.ERROR) { "No message ID in message, abort" }
+-            return
++    fun formatChannelName(type: String, name: String?, serverId: String?): String {
++        val base = when (type) {
++            "DirectMessage" -> return authorName
++            "TextChannel" -> "#${name}"
++            else -> name ?: return authorName
+         }
++        val prefix = serverPrefix(serverId) ?: return base
++        return "$prefix · $base"
++    }
+ 
+-        val messageTimestamp = ULID.asTimestamp(messageId)
+-
+-        val db = Database(SqlStorage.driver)
+-
+-        fun serverPrefix(serverId: String?): String? {
+-            if (serverId == null) return null
+-            return db.serverQueries.findById(serverId).executeAsOneOrNull()?.name
+-        }
++    val channelName = db.channelQueries.findById(channelId).executeAsOneOrNull()?.let {
++        formatChannelName(it.channelType, it.name, it.server)
++    } ?: runBlocking {
++        runCatching { fetchSingleChannel(channelId) }.getOrNull()?.let {
++            formatChannelName(
++                it.channelType?.value ?: "",
++                it.name,
++                it.server
++            )
++        } ?: authorName
++    }
+ 
+-        fun formatChannelName(type: String, name: String?, serverId: String?): String {
+-            val base = when (type) {
+-                "DirectMessage" -> return authorName
+-                "TextChannel" -> "#${name}"
+-                else -> name ?: return authorName
+-            }
+-            val prefix = serverPrefix(serverId) ?: return base
+-            return "$prefix · $base"
+-        }
++    fun loadBitmap(url: String) = Glide.with(context)
++        .asBitmap()
++        .load(url)
++        .circleCrop()
++        .submit()
++        .get()
++
++    val kv = KVStorage(context)
++    val selfId = runBlocking { kv.get("selfId") }.orEmpty()
++    val selfName = runBlocking { kv.get("selfName") }.orEmpty()
++    val selfAvatarUrl = runBlocking { kv.get("selfAvatarUrl") }
++
++    val selfBitmap: Bitmap = if (!selfAvatarUrl.isNullOrEmpty()) {
++        runCatching { loadBitmap(selfAvatarUrl) }.getOrNull()
++            ?: generateLetterBitmap(selfName.ifEmpty { "?" })
++    } else {
++        generateLetterBitmap(selfName.ifEmpty { "?" })
++    }
+ 
+-        val channelName = db.channelQueries.findById(channelId).executeAsOneOrNull()?.let {
+-            formatChannelName(it.channelType, it.name, it.server)
+-        } ?: runBlocking {
+-            runCatching { fetchSingleChannel(channelId) }.getOrNull()?.let {
+-                formatChannelName(
+-                    it.channelType?.value ?: "",
+-                    it.name,
+-                    it.server
+-                )
+-            } ?: authorName
++    val self = Person.Builder()
++        .setBot(false)
++        .setKey(selfId.ifEmpty { "self" })
++        .setIcon(IconCompat.createWithBitmap(selfBitmap))
++        .setName(selfName.ifEmpty { "Me" })
++        .build()
++
++    val dbChannel = db.channelQueries.findById(channelId).executeAsOneOrNull()
++
++    val authorBitmap = image?.let { url ->
++        runCatching { loadBitmap(url) }.getOrNull()
++    } ?: generateLetterBitmap(authorName)
++    val conversationBitmap: Bitmap = when (dbChannel?.channelType) {
++        "TextChannel", "VoiceChannel" -> {
++            val server =
++                dbChannel.server?.let { db.serverQueries.findById(it).executeAsOneOrNull() }
++            val iconUrl = server?.iconId?.let { "$STOAT_FILES/icons/$it" }
++            iconUrl?.let { runCatching { loadBitmap(it) }.getOrNull() }
++                ?: generateLetterBitmap(server?.name ?: channelName)
+         }
+ 
+-        fun loadBitmap(url: String) = Glide.with(this)
+-            .asBitmap()
+-            .load(url)
+-            .circleCrop()
+-            .submit()
+-            .get()
+-
+-        val kv = KVStorage(this)
+-        val selfId = runBlocking { kv.get("selfId") }.orEmpty()
+-        val selfName = runBlocking { kv.get("selfName") }.orEmpty()
+-        val selfAvatarUrl = runBlocking { kv.get("selfAvatarUrl") }
+-
+-        val selfBitmap: Bitmap = if (!selfAvatarUrl.isNullOrEmpty()) {
+-            runCatching { loadBitmap(selfAvatarUrl) }.getOrNull()
+-                ?: generateLetterBitmap(selfName.ifEmpty { "?" })
+-        } else {
+-            generateLetterBitmap(selfName.ifEmpty { "?" })
++        "Group" -> {
++            val iconUrl = dbChannel.iconId?.let { "$STOAT_FILES/icons/$it" }
++            iconUrl?.let { runCatching { loadBitmap(it) }.getOrNull() }
++                ?: generateLetterBitmap(dbChannel.name ?: channelName)
+         }
+ 
+-        val self = Person.Builder()
+-            .setBot(false)
+-            .setKey(selfId.ifEmpty { "self" })
+-            .setIcon(IconCompat.createWithBitmap(selfBitmap))
+-            .setName(selfName.ifEmpty { "Me" })
+-            .build()
+-
+-        val dbChannel = db.channelQueries.findById(channelId).executeAsOneOrNull()
+-
+-        val authorBitmap = runCatching { loadBitmap(image) }.getOrElse { generateLetterBitmap(authorName) }
+-        val conversationBitmap: Bitmap = when (dbChannel?.channelType) {
+-            "TextChannel", "VoiceChannel" -> {
+-                val server =
+-                    dbChannel.server?.let { db.serverQueries.findById(it).executeAsOneOrNull() }
+-                val iconUrl = server?.iconId?.let { "$STOAT_FILES/icons/$it" }
+-                iconUrl?.let { runCatching { loadBitmap(it) }.getOrNull() }
+-                    ?: generateLetterBitmap(server?.name ?: channelName)
+-            }
++        else -> authorBitmap
++    }
+ 
+-            "Group" -> {
+-                val iconUrl = dbChannel.iconId?.let { "$STOAT_FILES/icons/$it" }
+-                iconUrl?.let { runCatching { loadBitmap(it) }.getOrNull() }
+-                    ?: generateLetterBitmap(dbChannel.name ?: channelName)
+-            }
++    val author = Person.Builder()
++        .setBot(false)
++        .setKey(authorId)
++        .setIcon(IconCompat.createWithBitmap(authorBitmap))
++        .setName(authorName)
++        .build()
+ 
+-            else -> authorBitmap
+-        }
++    val shortcutId = "${BuildConfig.APPLICATION_ID}.channel.$channelId"
+ 
+-        val author = Person.Builder()
+-            .setBot(false)
+-            .setKey(authorId)
+-            .setIcon(IconCompat.createWithBitmap(authorBitmap))
+-            .setName(authorName)
+-            .build()
+-
+-        val shortcutId = "${BuildConfig.APPLICATION_ID}.channel.$channelId"
++    val conversationIntent = Intent(context, MainActivity::class.java).apply {
++        action = Intent.ACTION_VIEW
++        putExtra("channelId", channelId)
++        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
++    }
+ 
+-        val conversationIntent = Intent(this, MainActivity::class.java).apply {
+-            action = Intent.ACTION_VIEW
+-            putExtra("channelId", channelId)
+-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+-        }
++    val shortcut = ShortcutInfoCompat.Builder(context, shortcutId)
++        .setShortLabel(channelName)
++        .setLongLabel(channelName)
++        .setIcon(IconCompat.createWithBitmap(conversationBitmap))
++        .setIntent(conversationIntent)
++        .setLongLived(true)
++        .setPerson(author)
++        .build()
+ 
+-        val shortcut = ShortcutInfoCompat.Builder(this, shortcutId)
+-            .setShortLabel(channelName)
+-            .setLongLabel(channelName)
+-            .setIcon(IconCompat.createWithBitmap(conversationBitmap))
+-            .setIntent(conversationIntent)
+-            .setLongLived(true)
+-            .setPerson(author)
+-            .build()
++    ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+ 
+-        ShortcutManagerCompat.pushDynamicShortcut(this, shortcut)
+-
+-        val remoteInput = RemoteInput.Builder("content").run {
+-            setLabel(getStringBlocking(Res.string.message_context_sheet_actions_reply))
+-            build()
+-        }
++    val remoteInput = RemoteInput.Builder("content").run {
++        setLabel(getStringBlocking(Res.string.message_context_sheet_actions_reply))
++        build()
++    }
+ 
+-        val replyIntent = Intent(this, ReplyReceiver::class.java).apply {
+-            putExtra("channelId", channelId)
+-        }
++    val replyIntent = Intent(context, ReplyReceiver::class.java).apply {
++        putExtra("channelId", channelId)
++    }
+ 
+-        val replyAction: NotificationCompat.Action =
+-            NotificationCompat.Action.Builder(
+-                R.drawable.ic_reply_24dp,
+-                getStringBlocking(Res.string.message_context_sheet_actions_reply),
+-                PendingIntent.getBroadcast(
+-                    this,
+-                    channelId.hashCode(),
+-                    replyIntent,
+-                    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+-                )
++    val replyAction: NotificationCompat.Action =
++        NotificationCompat.Action.Builder(
++            R.drawable.ic_reply_24dp,
++            getStringBlocking(Res.string.message_context_sheet_actions_reply),
++            PendingIntent.getBroadcast(
++                context,
++                channelId.hashCode(),
++                replyIntent,
++                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+             )
+-                .addRemoteInput(remoteInput)
+-                .build()
++        )
++            .addRemoteInput(remoteInput)
++            .build()
+ 
+-        val markAsReadIntent = Intent(this, MarkAsReadReceiver::class.java).apply {
+-            putExtra("channelId", channelId)
+-            putExtra("messageId", messageId)
+-        }
++    val markAsReadIntent = Intent(context, MarkAsReadReceiver::class.java).apply {
++        putExtra("channelId", channelId)
++        putExtra("messageId", messageId)
++    }
+ 
+-        val markAsReadAction: NotificationCompat.Action =
+-            NotificationCompat.Action.Builder(
+-                R.drawable.ic_mark_chat_read_24dp,
+-                getStringBlocking(Res.string.channel_context_sheet_actions_mark_read),
+-                PendingIntent.getBroadcast(
+-                    this,
+-                    channelId.hashCode() xor 1,
+-                    markAsReadIntent,
+-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+-                )
++    val markAsReadAction: NotificationCompat.Action =
++        NotificationCompat.Action.Builder(
++            R.drawable.ic_mark_chat_read_24dp,
++            getStringBlocking(Res.string.channel_context_sheet_actions_mark_read),
++            PendingIntent.getBroadcast(
++                context,
++                channelId.hashCode() xor 1,
++                markAsReadIntent,
++                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+             )
+-                .build()
++        )
++            .build()
+ 
+-        val contentIntent = PendingIntent.getActivity(
+-            this,
++    val contentIntent = PendingIntent.getActivity(
++        context,
++        channelId.hashCode(),
++        conversationIntent,
++        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
++    )
++
++    val existingStyle = NotificationManagerCompat.from(context)
++        .activeNotifications
++        .firstOrNull { it.tag == channelId && it.id == NotificationID.NEW_MESSAGE }
++        ?.notification
++        ?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it) }
++
++    val messagingStyle = (existingStyle ?: NotificationCompat.MessagingStyle(self))
++        .setGroupConversation(dbChannel?.channelType != "DirectMessage")
++        .setConversationTitle(channelName)
++        .addMessage(body, messageTimestamp, author)
++
++    val builder = NotificationCompat.Builder(context, CHANNEL_ID_GROUP_CONVERSATIONS_MESSAGES)
++        .setSmallIcon(R.drawable.ic_stoat_24dp)
++        .setContentTitle(authorName)
++        .setContentText(body)
++        .setContentIntent(contentIntent)
++        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
++        .setStyle(messagingStyle)
++        .addAction(replyAction)
++        .addAction(markAsReadAction)
++        .setPriority(NotificationCompat.PRIORITY_HIGH)
++        .setAutoCancel(true)
++
++    // Android 11 bubbles
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
++        builder.setShortcutId(shortcutId)
++        builder.setLocusId(LocusIdCompat(shortcutId))
++
++        val bubbleIntent = PendingIntent.getActivity(
++            context,
+             channelId.hashCode(),
+             conversationIntent,
+-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
++            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+         )
+ 
+-        val existingStyle = NotificationManagerCompat.from(this)
+-            .activeNotifications
+-            .firstOrNull { it.tag == channelId && it.id == NotificationID.NEW_MESSAGE }
+-            ?.notification
+-            ?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it) }
+-
+-        val messagingStyle = (existingStyle ?: NotificationCompat.MessagingStyle(self))
+-            .setGroupConversation(dbChannel?.channelType != "DirectMessage")
+-            .setConversationTitle(channelName)
+-            .addMessage(body, messageTimestamp, author)
+-
+-        val builder = NotificationCompat.Builder(this, CHANNEL_ID_GROUP_CONVERSATIONS_MESSAGES)
+-            .setSmallIcon(R.drawable.ic_stoat_24dp)
+-            .setContentTitle(authorName)
+-            .setContentText(body)
+-            .setContentIntent(contentIntent)
+-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+-            .setStyle(messagingStyle)
+-            .addAction(replyAction)
+-            .addAction(markAsReadAction)
+-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+-            .setAutoCancel(true)
+-
+-        // Android 11 bubbles
+-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+-            builder.setShortcutId(shortcutId)
+-            builder.setLocusId(LocusIdCompat(shortcutId))
+-
+-            val bubbleIntent = PendingIntent.getActivity(
+-                this,
+-                channelId.hashCode(),
+-                conversationIntent,
+-                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+-            )
+-
+-            val bubbleMetadata = NotificationCompat.BubbleMetadata.Builder(
+-                bubbleIntent,
+-                IconCompat.createWithBitmap(conversationBitmap)
+-            )
+-                .setDesiredHeight(600)
+-                .setAutoExpandBubble(false)
+-                .setSuppressNotification(false)
+-                .build()
++        val bubbleMetadata = NotificationCompat.BubbleMetadata.Builder(
++            bubbleIntent,
++            IconCompat.createWithBitmap(conversationBitmap)
++        )
++            .setDesiredHeight(600)
++            .setAutoExpandBubble(false)
++            .setSuppressNotification(false)
++            .build()
+ 
+-            builder.setBubbleMetadata(bubbleMetadata)
+-        }
++        builder.setBubbleMetadata(bubbleMetadata)
++    }
+ 
+-        NotificationManagerCompat.from(this).apply {
+-            if (ActivityCompat.checkSelfPermission(
+-                    this@HandlerService,
+-                    android.Manifest.permission.POST_NOTIFICATIONS
+-                ) != PackageManager.PERMISSION_GRANTED
+-            ) {
+-                return
+-            }
+-            notify(channelId, NotificationID.NEW_MESSAGE, builder.build())
++    val notificationManager = NotificationManagerCompat.from(context)
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
++        ActivityCompat.checkSelfPermission(
++            context,
++            android.Manifest.permission.POST_NOTIFICATIONS
++        ) != PackageManager.PERMISSION_GRANTED
++    ) {
++        context.logcat(LogPriority.WARN) {
++            "POST_NOTIFICATIONS not granted; the system may drop the notification"
+         }
+     }
+-}
++    notificationManager.notify(channelId, NotificationID.NEW_MESSAGE, builder.build())
++}
+\ No newline at end of file
+diff --git a/app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt b/app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt
+index 6fed25da..1cf334b6 100644
+--- a/app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt
++++ b/app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt
+@@ -67,13 +67,16 @@ import chat.stoat.api.StoatAPI
+ import chat.stoat.api.internals.DirectMessages
+ import chat.stoat.api.realtime.DisconnectionState
+ import chat.stoat.api.realtime.RealtimeSocket
++import chat.stoat.api.realtime.frames.receivable.MessageFrame
+ import chat.stoat.api.realtime.frames.receivable.ServerDeleteFrame
+ import chat.stoat.api.routes.microservices.gazette.getLatestChangelog
+ import chat.stoat.api.routes.push.subscribePush
+ import chat.stoat.api.routes.user.fetchSelf
+ import chat.stoat.api.settings.Experiments
++import chat.stoat.api.settings.NotificationSettingsProvider
+ import chat.stoat.api.settings.SyncedSettings
+ import chat.stoat.c2dm.NotificationDeepLink
++import chat.stoat.c2dm.postMessageNotification
+ import chat.stoat.callbacks.Action
+ import chat.stoat.callbacks.ActionChannel
+ import chat.stoat.composables.chat.DisconnectedNotice
+@@ -81,12 +84,15 @@ import chat.stoat.composables.screens.chat.drawer.ChannelSideDrawer
+ import chat.stoat.core.designsystem.icons.StoatIcons
+ import chat.stoat.core.designsystem.icons.painter
+ import chat.stoat.core.model.data.STOAT_FILES
++import chat.stoat.core.model.schemas.ChannelType
+ import chat.stoat.core.model.schemas.ReleaseNotesSettings
+ import chat.stoat.core.model.schemas.User
+ import chat.stoat.dialogs.NotificationRationaleDialog
+ import chat.stoat.internals.StoatWebLink
++import chat.stoat.internals.extensions.getStringBlocking
+ import chat.stoat.internals.extensions.zero
+ import chat.stoat.persistence.KVStorage
++import chat.stoat.services.RealtimeKeepAliveService
+ import chat.stoat.screens.chat.dialogs.safety.ReportMessageDialog
+ import chat.stoat.screens.chat.dialogs.safety.ReportServerDialog
+ import chat.stoat.screens.chat.dialogs.safety.ReportUserDialog
+@@ -101,6 +107,8 @@ import chat.stoat.shared.resources.notice_platform_mod_dm_acknowledge
+ import chat.stoat.shared.resources.notice_platform_mod_dm_description
+ import chat.stoat.shared.resources.notice_platform_mod_dm_title
+ import chat.stoat.shared.resources.ok
++import chat.stoat.shared.resources.reply_message_empty_has_attachments
++import chat.stoat.shared.resources.unknown
+ import chat.stoat.sheets.AddServerSheet
+ import chat.stoat.sheets.EarlyAccessSheet
+ import chat.stoat.sheets.EmoteInfoSheet
+@@ -116,9 +124,11 @@ import chat.stoat.sheets.spark.SwipeToReplySparkSheet
+ import com.google.android.gms.tasks.OnCompleteListener
+ import com.google.firebase.messaging.FirebaseMessaging
+ import io.sentry.Sentry
++import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.flow.distinctUntilChanged
+ import kotlinx.coroutines.flow.filterIsInstance
+ import kotlinx.coroutines.launch
++import kotlinx.coroutines.withContext
+ import kotlinx.datetime.Clock
+ import kotlinx.datetime.Instant
+ import logcat.LogPriority
+@@ -187,6 +197,17 @@ class ChatRouterViewModel(
+                     user.avatar?.id?.let { "$STOAT_FILES/avatars/$it" } ?: "")
+             }
+ 
++            // Keep the websocket alive for local notifications while logged in.
++            // FCM push is unavailable in this build (placeholder google-services.json).
++            if (kvStorage.get("sessionToken") != null) {
++                runCatching { RealtimeKeepAliveService.start(context.applicationContext) }
++            }
++
++            // Always (re)subscribe when the chat opens -- after login and on
++            // every later start -- as long as notification permission is
++            // granted, not only when the permission was previously missing.
++            subscribePushIfPermitted()
++
+             val pendingNavigation = NotificationDeepLink.pendingNavigation.value
+             if (pendingNavigation != null) {
+                 consumePendingNavigation(pendingNavigation)
+@@ -260,6 +281,17 @@ class ChatRouterViewModel(
+         }
+     }
+ 
++    /**
++     * fetchToken() + subscribePush(), but only when notification permission
++     * was granted. Runs after login and every time the chat opens, not only
++     * when the permission was missing before.
++     */
++    fun subscribePushIfPermitted() {
++        if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
++            ensureSubscribed()
++        }
++    }
++
+     fun setRegisterForNotifications() {
+         showNotificationRationale = false
+         FirebaseMessaging.getInstance().token.addOnCompleteListener(
+@@ -272,8 +304,39 @@ class ChatRouterViewModel(
+ 
+                 val token = task.result
+                 viewModelScope.launch {
+-                    kvStorage.set("fcmToken", token)
+-                    subscribePush(auth = token)
++                    try {
++                        // Only store the token once the server accepted the
++                        // subscription, so `fcmToken` never points at a
++                        // device the server does not know about.
++                        subscribePush(auth = token)
++                        kvStorage.set("fcmToken", token)
++                    } catch (e: Exception) {
++                        Log.w("FCM", "Subscribing push failed", e)
++                        Sentry.captureException(e)
++                    }
++                }
++            }
++        )
++    }
++
++    fun ensureSubscribed() {
++        FirebaseMessaging.getInstance().token.addOnCompleteListener(
++            OnCompleteListener { task ->
++                if (!task.isSuccessful) {
++                    Log.w("FCM", "Fetching FCM registration token failed", task.exception)
++                    return@OnCompleteListener
++                }
++
++                val token = task.result
++                viewModelScope.launch {
++                    try {
++                        // Same order as setRegisterForNotifications: subscribe
++                        // first, save the token only on success.
++                        subscribePush(auth = token)
++                        kvStorage.set("fcmToken", token)
++                    } catch (e: Exception) {
++                        Log.w("FCM", "Subscribing push failed", e)
++                    }
+                 }
+             }
+         )
+@@ -286,6 +349,78 @@ class ChatRouterViewModel(
+         }
+     }
+ 
++    /**
++     * Foreground notifications: FCM pushes are not delivered to an app that
++     * is in the foreground, so when a Message frame arrives over the
++     * websocket and the user is not looking at that channel, we post the very
++     * same notification locally.
++     */
++    fun notifyForRealtimeMessage(frame: MessageFrame) {
++        val channelId = frame.channel ?: return
++        val messageId = frame.id ?: return
++        val authorId = frame.author ?: return
++        if (frame.system != null) return
++
++        viewModelScope.launch {
++            // Never notify about our own messages, and respect the user's
++            // notification permission.
++            if (authorId == StoatAPI.selfId) return@launch
++            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return@launch
++
++            val destination = currentDestination
++            if (destination is ChatRouterDestination.Channel &&
++                destination.channelId == channelId
++            ) {
++                return@launch
++            }
++
++            val channel = StoatAPI.channelCache[channelId]
++            val serverId = channel?.server
++            val isDmOrGroup = channel?.channelType == ChannelType.DirectMessage ||
++                channel?.channelType == ChannelType.Group
++            val selfId = StoatAPI.selfId ?: return@launch
++            val mentionsSelf = frame.mentions?.contains(selfId) == true
++            if (!NotificationSettingsProvider.shouldNotify(
++                    channelId, serverId, isDmOrGroup, mentionsSelf
++                )
++            ) {
++                return@launch
++            }
++
++            val author = StoatAPI.userCache[authorId]
++            val authorName = frame.masquerade?.name
++                ?: serverId?.let { StoatAPI.members.getMember(it, authorId)?.nickname }
++                ?: author?.let { User.resolveDefaultName(it) }
++                ?: getStringBlocking(Res.string.unknown)
++
++            val image = frame.masquerade?.avatar
++                ?: author?.avatar?.id?.let { "$STOAT_FILES/avatars/$it" }
++
++            val body = frame.content?.takeIf { it.isNotBlank() }
++                ?: if (!frame.attachments.isNullOrEmpty()) {
++                    getStringBlocking(Res.string.reply_message_empty_has_attachments)
++                } else {
++                    authorName
++                }
++
++            withContext(Dispatchers.IO) {
++                runCatching {
++                    postMessageNotification(
++                        context = context.applicationContext,
++                        channelId = channelId,
++                        messageId = messageId,
++                        authorId = authorId,
++                        authorName = authorName,
++                        body = body,
++                        image = image,
++                    )
++                }.onFailure { e ->
++                    Log.w("FCM", "Posting local message notification failed", e)
++                }
++            }
++        }
++    }
++
+     fun dismissEarlyAccessSpark() {
+         showEarlyAccessSpark = false
+         viewModelScope.launch {
+@@ -470,6 +605,21 @@ fun ChatRouterScreen(
+             }
+     }
+ 
++    // Foreground notifications: FCM does not deliver to an app in the
++    // foreground, so post a local notification for messages arriving over the
++    // websocket while the user is not looking at that channel.
++    LaunchedEffect(Unit) {
++        StoatAPI.wsFrameChannel
++            .filterIsInstance<MessageFrame>()
++            .collect { frame -> viewModel.notifyForRealtimeMessage(frame) }
++    }
++
++    // Refresh the push subscription every time the chat is opened (login
++    // happens here too), whenever notification permission is granted.
++    LaunchedEffect(Unit) {
++        viewModel.subscribePushIfPermitted()
++    }
++
+     LaunchedEffect(Unit) {
+         snapshotFlow { viewModel.showChangelogScreenForId }
+             .distinctUntilChanged()
+diff --git a/app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt b/app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
+index 21d9072d..0361c0f5 100644
+--- a/app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
++++ b/app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
+@@ -8,6 +8,9 @@ import android.provider.Settings
+ import androidx.activity.compose.rememberLauncherForActivityResult
+ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.Switch
+@@ -38,6 +41,8 @@ import chat.stoat.shared.resources.Res
+ import chat.stoat.shared.resources.settings_notifications
+ import chat.stoat.shared.resources.settings_notifications_push
+ import chat.stoat.shared.resources.settings_notifications_push_description
++import chat.stoat.shared.resources.settings_notifications_push_unavailable_fcm
++import chat.stoat.shared.resources.settings_notifications_push_unavailable_login
+ import chat.stoat.shared.resources.settings_notifications_system
+ import chat.stoat.shared.resources.settings_notifications_system_description
+ import com.google.android.gms.tasks.OnCompleteListener
+@@ -56,10 +61,15 @@ class NotificationsSettingsScreenViewModel(
+         private set
+     var isUpdating by mutableStateOf(false)
+         private set
++    var isLoggedIn by mutableStateOf(false)
++        private set
++    var pushUnavailableReason by mutableStateOf<PushUnavailableReason?>(null)
++        private set
+ 
+     init {
+         viewModelScope.launch {
+             isPushEnabled = checkPushEnabled()
++            refreshLoginState()
+         }
+     }
+ 
+@@ -69,31 +79,50 @@ class NotificationsSettingsScreenViewModel(
+         return hasPermission && hasToken
+     }
+ 
++    private suspend fun refreshLoginState() {
++        isLoggedIn = kvStorage.get("sessionToken") != null
++        if (!isLoggedIn && !isPushEnabled) {
++            pushUnavailableReason = PushUnavailableReason.SIGN_IN_REQUIRED
++        }
++    }
++
+     fun onEnableRequested() {
++        if (!isLoggedIn) {
++            pushUnavailableReason = PushUnavailableReason.SIGN_IN_REQUIRED
++            return
++        }
+         showRationale = true
+     }
+ 
+     fun subscribeIfNeeded() {
++        if (!isLoggedIn) {
++            pushUnavailableReason = PushUnavailableReason.SIGN_IN_REQUIRED
++            return
++        }
+         if (isUpdating) return
+         isUpdating = true
++        pushUnavailableReason = null
+         FirebaseMessaging.getInstance().token.addOnCompleteListener(
+             OnCompleteListener { task ->
+                 if (!task.isSuccessful) {
++                    pushUnavailableReason = PushUnavailableReason.DEVICE_REGISTRATION_FAILED
+                     isUpdating = false
+                     return@OnCompleteListener
+                 }
+                 val newToken = task.result
+                 viewModelScope.launch {
+                     try {
+-                        val existingToken = kvStorage.get("fcmToken")
+-                        if (existingToken != newToken) {
+-                            subscribePush(auth = newToken)
+-                            kvStorage.set("fcmToken", newToken)
+-                        }
++                        // Always (re)subscribe: the server-side subscription
++                        // is idempotent, and this recovers the case where the
++                        // token was stored without a subscription.
++                        subscribePush(auth = newToken)
++                        kvStorage.set("fcmToken", newToken)
+                         kvStorage.remove("pushNotificationsRejected")
+                         isPushEnabled = checkPushEnabled()
++                        pushUnavailableReason = null
+                     } catch (e: Exception) {
+                         // subscribe failed, leave state unchanged
++                        pushUnavailableReason = PushUnavailableReason.DEVICE_REGISTRATION_FAILED
+                     } finally {
+                         isUpdating = false
+                     }
+@@ -114,6 +143,7 @@ class NotificationsSettingsScreenViewModel(
+                 }
+                 kvStorage.set("pushNotificationsRejected", true)
+                 isPushEnabled = false
++                pushUnavailableReason = null
+             } finally {
+                 isUpdating = false
+             }
+@@ -121,6 +151,8 @@ class NotificationsSettingsScreenViewModel(
+     }
+ }
+ 
++enum class PushUnavailableReason { SIGN_IN_REQUIRED, DEVICE_REGISTRATION_FAILED }
++
+ @Composable
+ fun NotificationsSettingsScreen(
+     navController: NavController,
+@@ -155,7 +187,26 @@ fun NotificationsSettingsScreen(
+     ) {
+         CenteredListItem(
+             headlineContent = { Text(stringResource(Res.string.settings_notifications_push)) },
+-            supportingContent = { Text(stringResource(Res.string.settings_notifications_push_description)) },
++            supportingContent = {
++                // CenteredListItem is a M3 ListItem: supportingContent is a single slot,
++                // so both texts must be stacked explicitly or they overlap.
++                Column {
++                    Text(stringResource(Res.string.settings_notifications_push_description))
++                    val reason = viewModel.pushUnavailableReason
++                    if (!viewModel.isPushEnabled &&
++                        (reason == PushUnavailableReason.SIGN_IN_REQUIRED ||
++                            (reason == null && !viewModel.isLoggedIn))
++                    ) {
++                        Spacer(Modifier.height(4.dp))
++                        Text(stringResource(Res.string.settings_notifications_push_unavailable_login))
++                    } else if (!viewModel.isPushEnabled &&
++                        reason == PushUnavailableReason.DEVICE_REGISTRATION_FAILED
++                    ) {
++                        Spacer(Modifier.height(4.dp))
++                        Text(stringResource(Res.string.settings_notifications_push_unavailable_fcm))
++                    }
++                }
++            },
+             trailingContent = {
+                 Switch(
+                     checked = viewModel.isPushEnabled,
+diff --git a/app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt b/app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt
+index 4c18ac2f..909d3df2 100644
+--- a/app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt
++++ b/app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt
+@@ -60,6 +60,7 @@ import chat.stoat.shared.resources.settings_feedback_description
+ import chat.stoat.shared.resources.settings_language
+ import chat.stoat.shared.resources.settings_notifications
+ import chat.stoat.shared.resources.settings_profile
++import chat.stoat.services.RealtimeKeepAliveService
+ import chat.stoat.shared.resources.settings_sessions
+ import kotlinx.coroutines.runBlocking
+ import org.jetbrains.compose.resources.stringResource
+@@ -395,6 +396,7 @@ fun SettingsScreen(
+                             .testTag("settings_view_logout")
+                             .clickable {
+                                 viewModel.logout()
++                                RealtimeKeepAliveService.stop(context)
+                                 navController.navigate("login/greeting") {
+                                     popUpTo("chat") {
+                                         inclusive = true
+diff --git a/app/src/main/java/chat/stoat/services/RealtimeKeepAliveService.kt b/app/src/main/java/chat/stoat/services/RealtimeKeepAliveService.kt
+new file mode 100644
+index 00000000..f1c72cde
+--- /dev/null
++++ b/app/src/main/java/chat/stoat/services/RealtimeKeepAliveService.kt
+@@ -0,0 +1,76 @@
++package chat.stoat.services
++
++import android.app.PendingIntent
++import android.app.Service
++import android.content.Context
++import android.content.Intent
++import android.content.pm.ServiceInfo
++import android.os.Build
++import android.os.IBinder
++import androidx.core.app.NotificationCompat
++import androidx.core.app.ServiceCompat
++import androidx.core.content.ContextCompat
++import chat.stoat.R
++import chat.stoat.activities.MainActivity
++import chat.stoat.c2dm.ChannelRegistrator
++import chat.stoat.c2dm.ChannelRegistrator.Companion.CHANNEL_ID_KEEPALIVE
++import chat.stoat.internals.extensions.getStringBlocking
++import chat.stoat.shared.resources.Res
++import chat.stoat.shared.resources.keepalive_notification_text
++import chat.stoat.shared.resources.keepalive_notification_title
++
++/**
++ * Foreground service that keeps the process (and the realtime websocket) alive so local
++ * message notifications keep arriving while the app is in the background.
++ *
++ * FCM push cannot work in this build (the bundled google-services.json is a placeholder and
++ * the server sends pushes with its own Firebase credentials), so notifications are generated
++ * locally from websocket frames. The websocket only stays connected while the process lives.
++ */
++class RealtimeKeepAliveService : Service() {
++    override fun onBind(intent: Intent?): IBinder? = null
++
++    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
++        ChannelRegistrator(this).register()
++
++        val openApp = PendingIntent.getActivity(
++            this,
++            0,
++            Intent(this, MainActivity::class.java),
++            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
++        )
++        val notification = NotificationCompat.Builder(this, CHANNEL_ID_KEEPALIVE)
++            .setSmallIcon(R.drawable.ic_notification_monochrome)
++            .setContentTitle(getStringBlocking(Res.string.keepalive_notification_title))
++            .setContentText(getStringBlocking(Res.string.keepalive_notification_text))
++            .setContentIntent(openApp)
++            .setOngoing(true)
++            .setPriority(NotificationCompat.PRIORITY_MIN)
++            .build()
++
++        ServiceCompat.startForeground(
++            this,
++            NOTIFICATION_ID,
++            notification,
++            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
++        )
++
++        // Recreate the service if Android kills it, as long as the session is still logged in.
++        return START_STICKY
++    }
++
++    companion object {
++        private const val NOTIFICATION_ID = 68
++
++        fun start(context: Context) {
++            ContextCompat.startForegroundService(
++                context,
++                Intent(context, RealtimeKeepAliveService::class.java)
++            )
++        }
++
++        fun stop(context: Context) {
++            context.stopService(Intent(context, RealtimeKeepAliveService::class.java))
++        }
++    }
++}
+diff --git a/app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt b/app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt
+index c4f4f5c6..14f2c22e 100644
+--- a/app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt
++++ b/app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt
+@@ -16,6 +16,8 @@ import androidx.compose.material3.Checkbox
+ import androidx.compose.material3.CircularProgressIndicator
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.RadioButton
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TextButton
+ import androidx.compose.runtime.Composable
+@@ -31,6 +33,8 @@ import androidx.compose.ui.text.AnnotatedString
+ import androidx.compose.ui.unit.dp
+ import chat.stoat.api.StoatAPI
+ import chat.stoat.api.routes.server.leaveOrDeleteServer
++import chat.stoat.api.settings.NotificationLevel
++import chat.stoat.api.settings.NotificationSettingsProvider
+ import chat.stoat.api.settings.ServerFolders
+ import chat.stoat.callbacks.Action
+ import chat.stoat.callbacks.ActionChannel
+@@ -55,6 +59,10 @@ import chat.stoat.shared.resources.server_context_sheet_actions_leave_confirm_no
+ import chat.stoat.shared.resources.server_context_sheet_actions_leave_confirm_yes
+ import chat.stoat.shared.resources.server_context_sheet_actions_leave_silently
+ import chat.stoat.shared.resources.server_context_sheet_actions_mark_read
++import chat.stoat.shared.resources.server_context_sheet_notifications
++import chat.stoat.shared.resources.server_context_sheet_notifications_all
++import chat.stoat.shared.resources.server_context_sheet_notifications_mention
++import chat.stoat.shared.resources.server_context_sheet_notifications_none
+ import chat.stoat.shared.resources.server_context_sheet_actions_remove_from_folder
+ import chat.stoat.shared.resources.server_context_sheet_actions_report
+ import chat.stoat.shared.resources.server_context_sheet_description_empty
+@@ -248,6 +256,8 @@ fun ServerContextSheet(
+             }
+         )
+ 
++        ServerNotificationLevelPicker(serverId)
++
+         SheetButton(
+             leadingContent = {
+                 Icon(
+@@ -375,3 +385,44 @@ fun ServerContextSheet(
+         }
+     }
+ }
++
++/** Per-server notification level, stored in the account's synced settings. */
++@Composable
++private fun ServerNotificationLevelPicker(serverId: String) {
++    val coroutineScope = rememberCoroutineScope()
++    // "muted" also hides the server from the unread count; here it behaves like "Nothing".
++    val current = when (NotificationSettingsProvider.serverLevel(serverId)) {
++        NotificationLevel.ALL -> NotificationLevel.ALL
++        NotificationLevel.NONE, NotificationLevel.MUTED -> NotificationLevel.NONE
++        else -> NotificationLevel.MENTION
++    }
++
++    Text(
++        text = stringResource(Res.string.server_context_sheet_notifications),
++        style = MaterialTheme.typography.titleSmall,
++        color = MaterialTheme.colorScheme.onSurfaceVariant,
++        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
++    )
++
++    listOf(
++        NotificationLevel.ALL to Res.string.server_context_sheet_notifications_all,
++        NotificationLevel.MENTION to Res.string.server_context_sheet_notifications_mention,
++        NotificationLevel.NONE to Res.string.server_context_sheet_notifications_none,
++    ).forEach { (level, label) ->
++        SheetButton(
++            leadingContent = { RadioButton(selected = current == level, onClick = null) },
++            headlineContent = { Text(stringResource(label)) },
++            onClick = {
++                coroutineScope.launch {
++                    // "Only @mentions" is the default, so store it as "no override".
++                    NotificationSettingsProvider.setServerLevel(
++                        serverId,
++                        level.takeUnless { it == NotificationLevel.MENTION }
++                    )
++                }
++            }
++        )
++    }
++
++    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
++}
+diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt
+index f7c76759..218e08d7 100644
+--- a/core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt
++++ b/core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt
+@@ -1,12 +1,50 @@
+ package chat.stoat.api.settings
+ 
++/** Same values the web client writes, so app and browser stay in sync. */
++object NotificationLevel {
++    const val ALL = "all"
++    const val MENTION = "mention"
++    const val NONE = "none"
++    const val MUTED = "muted"
++}
++
+ object NotificationSettingsProvider {
+     fun isChannelMuted(channelId: String, serverId: String?): Boolean {
+         if (serverId != null) {
+             // When the server is muted, all channels are muted
+-            if (SyncedSettings.notifications.server[serverId] == "muted") return true
++            if (SyncedSettings.notifications.server[serverId] == NotificationLevel.MUTED) return true
+         }
+ 
+-        return SyncedSettings.notifications.channel[channelId] == "muted"
++        return SyncedSettings.notifications.channel[channelId] == NotificationLevel.MUTED
++    }
++
++    /** The level explicitly set for [serverId], or null when the user never changed it. */
++    fun serverLevel(serverId: String): String? = SyncedSettings.notifications.server[serverId]
++
++    /**
++     * Channel level, then server level, then the default (all in DMs/groups, mentions in servers).
++     */
++    fun shouldNotify(
++        channelId: String,
++        serverId: String?,
++        isDmOrGroup: Boolean,
++        mentionsSelf: Boolean,
++    ): Boolean {
++        val n = SyncedSettings.notifications
++        val level = n.channel[channelId]
++            ?: serverId?.let { n.server[it] }
++            ?: if (isDmOrGroup) NotificationLevel.ALL else NotificationLevel.MENTION
++        return when (level) {
++            NotificationLevel.ALL -> true
++            NotificationLevel.MENTION -> mentionsSelf
++            else -> false
++        }
++    }
++
++    /** null = back to the default ("Only @mentions"). */
++    suspend fun setServerLevel(serverId: String, level: String?) {
++        val current = SyncedSettings.notifications
++        val server = if (level == null) current.server - serverId else current.server + (serverId to level)
++        SyncedSettings.updateNotifications(current.copy(server = server))
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml b/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml
+index 15c6aa65..40c4a62a 100644
+--- a/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml
++++ b/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml
+@@ -81,6 +81,13 @@
+     <string name="message_field_placeholder_text">Conversar em #%1$s</string>
+     <string name="message_field_placeholder_voice">Conversar em #%1$s</string>
+     <string name="server_context_sheet_actions_mark_read">Marcar como lido</string>
++    <string name="server_context_sheet_notifications">Configurações de notificação do servidor</string>
++    <string name="server_context_sheet_notifications_all">Todas as mensagens</string>
++    <string name="server_context_sheet_notifications_mention">Apenas @menções</string>
++    <string name="server_context_sheet_notifications_none">Nada</string>
++    <string name="keepalive_notification_title">Stoat conectado</string>
++    <string name="keepalive_notification_text">Recebendo mensagens em segundo plano</string>
++    <string name="notification_channel_keepalive">Conexão</string>
+     <string name="channel_context_sheet_actions_mark_read">Marcar como lido</string>
+     <string name="report_submit_error_header">Erro</string>
+     <string name="media_viewer_open">Abrir</string>
+diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
+index cfb879fa..f3ecb38c 100644
+--- a/shared/src/commonMain/composeResources/values/strings.xml
++++ b/shared/src/commonMain/composeResources/values/strings.xml
+@@ -486,6 +486,13 @@
+     <string name="server_context_sheet_actions_copy_id">Copy ID</string>
+     <string name="server_context_sheet_actions_copy_id_copied">Copied server ID to clipboard</string>
+     <string name="server_context_sheet_actions_mark_read">Mark as read</string>
++    <string name="server_context_sheet_notifications">Server notification settings</string>
++    <string name="server_context_sheet_notifications_all">All messages</string>
++    <string name="server_context_sheet_notifications_mention">Only @mentions</string>
++    <string name="server_context_sheet_notifications_none">Nothing</string>
++    <string name="keepalive_notification_title">Stoat connected</string>
++    <string name="keepalive_notification_text">Receiving messages in the background</string>
++    <string name="notification_channel_keepalive">Connection</string>
+     <string name="server_context_sheet_actions_leave">Leave</string>
+     <string name="server_context_sheet_actions_leave_confirm">Leave %1$s?</string>
+     <string name="server_context_sheet_actions_leave_confirm_eyebrow">Until you get invited back, you won't be able to rejoin.</string>
+@@ -946,6 +953,8 @@
+     <string name="settings_notifications_push_description">Receive notifications for new messages, mentions, and other updates, even when you're not actively using the app.</string>
+     <string name="settings_notifications_system">System Settings</string>
+     <string name="settings_notifications_system_description">Manage notification permissions and preferences from your device's system settings.</string>
++    <string name="settings_notifications_push_unavailable_login">Sign in to your account to enable push notifications.</string>
++    <string name="settings_notifications_push_unavailable_fcm">Couldn't register the device with the push service. Check that Google Play Services is available.</string>
+ 
+     <string name="settings_feedback">Feedback</string>
+     <string name="settings_feedback_description">Join the Stoat server to give feedback or suggestions and report bugs.</string>
