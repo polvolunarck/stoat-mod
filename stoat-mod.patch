@@ -1,13 +1,17 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index d06a7fc2..83cda402 100644
+index d06a7fc2..13471af4 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
-@@ -264,6 +264,9 @@ dependencies {
+@@ -264,6 +264,13 @@ dependencies {
      implementation(platform(libs.firebase.bom))
      implementation(libs.firebase.messaging)
  
 +    // Closed-app notifications via a UnifiedPush distributor (ntfy recommended).
-+    implementation("org.unifiedpush.android:connector:3.3.6")
++    // The connector only needs Tink's EllipticCurves; its transitive
++    // protobuf-java collides with the protobuf-javalite already used here.
++    implementation("org.unifiedpush.android:connector:3.3.6") {
++        exclude(group = "com.google.protobuf", module = "protobuf-java")
++    }
 +
      implementation(libs.shimmer)
  
