@@ -49,7 +49,7 @@ jobs:
 
       - name: Set up Android SDK platform
         run: |
-          set -uo pipefail
+          set -euo pipefail
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           SDKMGR=$(find "$SDK" -type f -name sdkmanager 2>/dev/null | head -1)
           if [ -z "$SDKMGR" ]; then
@@ -57,35 +57,12 @@ jobs:
             exit 1
           fi
           echo "$(dirname "$SDKMGR")" >> "$GITHUB_PATH"
-
-          dump() { printf '%s\n' "$1" | tr '\r' '\n' >> "$GITHUB_STEP_SUMMARY"; }
-          echo "### SDK setup" >> "$GITHUB_STEP_SUMMARY"
-          echo "sdkmanager: $SDKMGR / JAVA_HOME: $JAVA_HOME" >> "$GITHUB_STEP_SUMMARY"
-
           yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
-          if ! OUT=$("$SDKMGR" "platforms;android-37" 2>&1); then
-            echo "sdkmanager with Java 21 failed:" >> "$GITHUB_STEP_SUMMARY"
-            dump "$OUT"
-            # Older sdkmanager builds do not like Java 21; retry with JDK 17.
-            JH=$(ls -d /usr/lib/jvm/java-17-* 2>/dev/null | head -1)
-            if [ -z "$JH" ]; then
-              echo "::error::sdkmanager failed and no Java 17 found"
-              exit 1
-            fi
-            export JAVA_HOME="$JH"
-            export PATH="$JH/bin:$PATH"
-            echo "Retrying with $JH" >> "$GITHUB_STEP_SUMMARY"
-            yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
-            if ! OUT2=$("$SDKMGR" "platforms;android-37" 2>&1); then
-              echo "sdkmanager with Java 17 failed:" >> "$GITHUB_STEP_SUMMARY"
-              dump "$OUT2"
-              echo "::error::sdkmanager failed (see step summary)"
-              exit 1
-            fi
-            dump "$OUT2"
-          else
-            dump "$OUT"
+          if ! OUT=$("$SDKMGR" "platforms;android-37.2" 2>&1); then
+            echo "::error::${OUT//$'\n'/%0A}"
+            exit 1
           fi
+          echo "$OUT" | tail -5
 
       - name: Build release APK
         working-directory: source
