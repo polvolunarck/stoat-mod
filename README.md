@@ -23,7 +23,7 @@
 | [`app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt`](app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt) | Toggle que explica por que o push está desligado, botão para escolher o distribuidor UnifiedPush + **correção do texto sobreposto** (`Column` no `supportingContent`) |
 | [`app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt`](app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt) e [`MainActivity.kt`](app/src/main/java/chat/stoat/activities/MainActivity.kt) | Parar o serviço keep-alive no logout |
 | [`app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt`](app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt) | Botão de **tela cheia** sobre o tile de compartilhamento de tela |
-| [`app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt`](app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt) | **Novo**: activity imersiva que mostra a tela compartilhada inteira (estilo Discord), reaproveitando a sala LiveKit da chamada |
+| [`app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt`](app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt) | **Novo**: activity imersiva que mostra a tela compartilhada inteira (estilo Discord), com seletor de qualidade (baixa/média/alta) e botão de janela flutuante (PiP) |
 | [`core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt`](core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt) | `NotificationLevel` (`all` / `mention` / `none` / `muted`), `shouldNotify()` e `setServerLevel()` (salvo nas configurações sincronizadas da conta) |
 | [`app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt`](app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt) | Seletor **Todas as mensagens / Apenas @menções / Nada** no menu de contexto do servidor |
 | [`shared/src/commonMain/composeResources/values/strings.xml`](shared/src/commonMain/composeResources/values/strings.xml) e [`values-pt-rBR/strings.xml`](shared/src/commonMain/composeResources/values-pt-rBR/strings.xml) | Textos novos (erro de push, níveis de notificação, keep-alive) |
@@ -126,6 +126,11 @@ também vale no Stoat pelo navegador.
   um botão no canto do tile da tela compartilhada abre a transmissão inteira em
   uma activity imersiva (barras do sistema escondidas, tela sempre ligada).
   Se a pessoa parar de compartilhar, aparece "Compartilhamento encerrado".
+- **Qualidade de visualização**: no topo da tela cheia, o seletor alterna entre
+  **Baixa / Média / Alta** (camada de vídeo assinada do LiveKit).
+- **Janela flutuante (PiP)**: o botão de janela flutuante minimiza a transmissão
+  para o picture-in-picture do Android, permitindo usar outros apps enquanto
+  continua assistindo. Toque na janela para voltar à tela cheia.
 
 ## 📲 Sobre o APK
 
