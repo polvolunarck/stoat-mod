@@ -17,7 +17,7 @@ index d06a7fc2..13471af4 100644
  
      debugImplementation(libs.chucker)
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index b5c2a919..4581173f 100644
+index b5c2a919..4d873b7b 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -6,12 +6,14 @@
@@ -73,7 +73,7 @@ index b5c2a919..4581173f 100644
  
 +        <activity
 +            android:name=".activities.voice.ScreenShareActivity"
-+            android:configChanges="orientation|screenSize|smallestSize|screenLayout|layoutDirection|density"
++            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|layoutDirection|density"
 +            android:exported="false"
 +            android:supportsPictureInPicture="true"
 +            android:theme="@style/Theme.Stoat" />
