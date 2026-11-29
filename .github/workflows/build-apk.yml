@@ -47,11 +47,11 @@ jobs:
             source/**/*.gradle*
             source/gradle/libs.versions.toml
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK platform
+      - name: Set up Android SDK platform
         run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          export PATH="$SDK/cmdline-tools/latest/bin:$PATH"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-37"
 
