@@ -76,7 +76,11 @@ jobs:
           chmod +x gradlew
           if ! ./gradlew assembleRelease --no-daemon --max-workers=2 \
               -x :app:uploadSentryProguardMappingsRelease 2>&1 | tee build.log; then
+            COMPILER=$(grep -E '^e: |error:|Unresolved reference' build.log | head -60)
             ERR=$(grep -A 18 -E "What went wrong|FAILURE:|error:" build.log | tail -30)
+            if [ -n "$COMPILER" ]; then
+              echo "::error::${COMPILER//$'\n'/%0A}"
+            fi
             echo "::error::${ERR//$'\n'/%0A}"
             exit 1
           fi
