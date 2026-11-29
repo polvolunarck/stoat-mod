@@ -37,6 +37,11 @@ jobs:
       - name: Prepare google-services.json
         run: cp source/app/google-services.json.example source/app/google-services.json
 
+      - name: Provide build properties
+        run: |
+          printf 'sentry.dsn=\nsentry.upload_mappings=false\nbuild.debug.app_name=Stoat Mod\nbuild.flavour_id=ZZUU\n' \
+            > source/stoatbuild.properties
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
