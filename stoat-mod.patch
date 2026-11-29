@@ -102,10 +102,10 @@ index 04fc9984..0dbe6b53 100644
      }
 diff --git a/app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt b/app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt
 new file mode 100644
-index 00000000..cc2befae
+index 00000000..009b7389
 --- /dev/null
 +++ b/app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,170 @@
 +package chat.stoat.activities.voice
 +
 +import android.app.Activity
@@ -145,6 +145,7 @@ index 00000000..cc2befae
 +import chat.stoat.core.designsystem.icons.painter
 +import chat.stoat.platform.StoatAppTheme
 +import chat.stoat.shared.resources.Res
++import chat.stoat.shared.resources.voice_action_view_fullscreen
 +import chat.stoat.shared.resources.voice_screen_share_ended
 +import chat.stoat.voice.VoiceCallManager
 +import io.livekit.android.compose.local.RoomLocal
