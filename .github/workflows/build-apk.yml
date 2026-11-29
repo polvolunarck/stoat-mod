@@ -133,6 +133,28 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "mod-build-${GITHUB_RUN_NUMBER}" stoat-mod-signed.apk \
-            --title "stoat-mod APK (build #${GITHUB_RUN_NUMBER})" \
-            --notes "Automated build of the mod (commit ${GITHUB_SHA}). Source: stoatchat/for-android. Patch and modified files are in this repo."
+          set -euo pipefail
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          TAG="mod-build-$GITHUB_RUN_NUMBER"
+          PAYLOAD=$(jq -n --arg tag "$TAG" \
+            --arg name "stoat-mod APK (build #$GITHUB_RUN_NUMBER)" \
+            --arg body "Automated build of the mod (commit $GITHUB_SHA). Source: stoatchat/for-android." \
+            '{tag_name:$tag,name:$name,body:$body}')
+
+          if ! OUT=$(curl -sS -f -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "$API/releases" -d "$PAYLOAD" 2>&1); then
+            echo "::error::create release: ${OUT//$'\n'/%0A}"
+            exit 1
+          fi
+          UPLOAD=$(printf '%s' "$OUT" | jq -r '.upload_url' | sed 's/{?name,label}//')
+          if ! ASSET=$(curl -sS -f -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary @stoat-mod-signed.apk \
+              "$UPLOAD?name=stoat-mod-signed.apk" 2>&1); then
+            echo "::error::upload asset: ${ASSET//$'\n'/%0A}"
+            exit 1
+          fi
+          printf '%s' "$ASSET" | jq -r '.browser_download_url'
