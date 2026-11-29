@@ -50,10 +50,18 @@ jobs:
       - name: Set up Android SDK platform
         run: |
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          export PATH="$SDK/cmdline-tools/latest/bin:$PATH"
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-37"
+          SDKMGR=$(find "$SDK" -type f -name sdkmanager 2>/dev/null | head -1)
+          if [ -z "$SDKMGR" ]; then
+            echo "::error::sdkmanager not found under $SDK"
+            exit 1
+          fi
+          echo "$(dirname "$SDKMGR")" >> "$GITHUB_PATH"
+          yes | "$SDKMGR" --licenses > /dev/null || true
+          if ! OUT=$("$SDKMGR" "platforms;android-37" 2>&1); then
+            echo "::error::sdkmanager failed: ${OUT//$'\n'/%0A}"
+            exit 1
+          fi
+          echo "$OUT" | tail -5
 
       - name: Build release APK
         working-directory: source
