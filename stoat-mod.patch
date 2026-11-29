@@ -103,7 +103,7 @@ index 04fc9984..0dbe6b53 100644
      }
 diff --git a/app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt b/app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt
 new file mode 100644
-index 00000000..e3cfc84c
+index 00000000..56fb4895
 --- /dev/null
 +++ b/app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt
 @@ -0,0 +1,289 @@
@@ -210,7 +210,7 @@ index 00000000..e3cfc84c
 +
 +    override fun onPictureInPictureModeChanged(
 +        isInPictureInPictureMode: Boolean,
-+        newConfig: Configuration?
++        newConfig: Configuration
 +    ) {
 +        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
 +        isInPictureInPicture.value = isInPictureInPictureMode
