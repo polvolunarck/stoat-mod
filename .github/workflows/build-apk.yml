@@ -68,8 +68,12 @@ jobs:
         working-directory: source
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --max-workers=2 \
-            -x :app:uploadSentryProguardMappingsRelease
+          if ! ./gradlew assembleRelease --no-daemon --max-workers=2 \
+              -x :app:uploadSentryProguardMappingsRelease 2>&1 | tee build.log; then
+            ERR=$(grep -A 18 -E "What went wrong|FAILURE:|error:" build.log | tail -30)
+            echo "::error::${ERR//$'\n'/%0A}"
+            exit 1
+          fi
 
       - name: Sign APK
         env:
