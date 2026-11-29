@@ -17,7 +17,7 @@ index d06a7fc2..13471af4 100644
  
      debugImplementation(libs.chucker)
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index b5c2a919..fd8d8cf5 100644
+index b5c2a919..58fee966 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -6,12 +6,14 @@
@@ -67,6 +67,19 @@ index b5c2a919..fd8d8cf5 100644
          <receiver
              android:name=".c2dm.ReplyReceiver"
              android:exported="false" />
+@@ -204,6 +231,12 @@
+             android:configChanges="orientation|screenSize"
+             android:theme="@style/Theme.Stoat" />
+ 
++        <activity
++            android:name=".activities.voice.ScreenShareActivity"
++            android:configChanges="orientation|screenSize"
++            android:exported="false"
++            android:theme="@style/Theme.Stoat" />
++
+         <!-- Backport photo picker via Google Play Services -->
+         <service
+             android:name="com.google.android.gms.metadata.ModuleDependencies"
 diff --git a/app/src/main/java/chat/stoat/activities/MainActivity.kt b/app/src/main/java/chat/stoat/activities/MainActivity.kt
 index 04fc9984..0dbe6b53 100644
 --- a/app/src/main/java/chat/stoat/activities/MainActivity.kt
@@ -87,6 +100,181 @@ index 04fc9984..0dbe6b53 100644
              startWithDestination("login/greeting")
          }
      }
+diff --git a/app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt b/app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt
+new file mode 100644
+index 00000000..cc2befae
+--- /dev/null
++++ b/app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt
+@@ -0,0 +1,169 @@
++package chat.stoat.activities.voice
++
++import android.app.Activity
++import android.content.Context
++import android.content.ContextWrapper
++import android.content.Intent
++import android.os.Bundle
++import android.view.WindowManager
++import androidx.activity.ComponentActivity
++import androidx.activity.compose.BackHandler
++import androidx.activity.compose.setContent
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.material3.Icon
++import androidx.compose.material3.IconButton
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.collectAsState
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.platform.LocalView
++import androidx.compose.ui.unit.dp
++import androidx.core.view.WindowCompat
++import androidx.core.view.WindowInsetsCompat
++import androidx.core.view.WindowInsetsControllerCompat
++import chat.stoat.core.designsystem.icons.StoatIcons
++import chat.stoat.core.designsystem.icons.painter
++import chat.stoat.platform.StoatAppTheme
++import chat.stoat.shared.resources.Res
++import chat.stoat.shared.resources.voice_screen_share_ended
++import chat.stoat.voice.VoiceCallManager
++import io.livekit.android.compose.local.RoomLocal
++import io.livekit.android.compose.state.rememberTracks
++import io.livekit.android.compose.ui.ScaleType
++import io.livekit.android.compose.ui.VideoTrackView
++import io.livekit.android.room.track.Track
++import org.jetbrains.compose.resources.stringResource
++
++/**
++ * Discord-style fullscreen view of somebody else's screen share. The LiveKit
++ * [io.livekit.android.room.Room] lives in [VoiceCallManager], so this activity
++ * reuses the same call instead of creating a new connection.
++ */
++class ScreenShareActivity : ComponentActivity() {
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++
++        val participantId = intent.getStringExtra(EXTRA_PARTICIPANT_ID)
++        if (participantId == null) {
++            finish()
++            return
++        }
++
++        WindowCompat.setDecorFitsSystemWindows(window, false)
++        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
++
++        setContent {
++            StoatAppTheme {
++                ScreenShareScreen(participantId = participantId, onClose = ::finish)
++            }
++        }
++    }
++
++    companion object {
++        const val EXTRA_PARTICIPANT_ID = "participantId"
++        const val EXTRA_CHANNEL_ID = "channelId"
++
++        fun start(context: Context, participantId: String, channelId: String?) {
++            context.startActivity(
++                Intent(context, ScreenShareActivity::class.java).apply {
++                    putExtra(EXTRA_PARTICIPANT_ID, participantId)
++                    putExtra(EXTRA_CHANNEL_ID, channelId)
++                }
++            )
++        }
++    }
++}
++
++@Composable
++private fun ScreenShareScreen(participantId: String, onClose: () -> Unit) {
++    val view = LocalView.current
++    val room = VoiceCallManager.room
++
++    // The call can end while we are in fullscreen.
++    LaunchedEffect(room) {
++        if (room == null) onClose()
++    }
++
++    // Immersive, like the media viewer: bars hide on swipe and come back on exit.
++    DisposableEffect(view) {
++        val window = view.context.findActivity()?.window
++        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
++        controller?.systemBarsBehavior =
++            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
++        controller?.hide(WindowInsetsCompat.Type.systemBars())
++        onDispose {
++            controller?.show(WindowInsetsCompat.Type.systemBars())
++            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
++        }
++    }
++
++    BackHandler(onBack = onClose)
++
++    Box(
++        modifier = Modifier
++            .fillMaxSize()
++            .background(Color.Black)
++    ) {
++        if (room != null) {
++            CompositionLocalProvider(RoomLocal provides room) {
++                val trackRefs by rememberTracks(passedRoom = room)
++                val trackRef = remember(trackRefs, participantId) {
++                    trackRefs.firstOrNull {
++                        it.source == Track.Source.SCREEN_SHARE &&
++                            it.participant.identity?.value == participantId
++                    }
++                }
++
++                if (trackRef != null) {
++                    VideoTrackView(
++                        trackReference = trackRef,
++                        room = room,
++                        // Show the whole shared screen with letterboxing.
++                        scaleType = ScaleType.FitInside,
++                        modifier = Modifier.fillMaxSize()
++                    )
++                } else {
++                    // The participant stopped sharing (or never did).
++                    Text(
++                        text = stringResource(Res.string.voice_screen_share_ended),
++                        color = MaterialTheme.colorScheme.onSurface,
++                        style = MaterialTheme.typography.titleMedium,
++                        modifier = Modifier.align(Alignment.Center)
++                    )
++                }
++            }
++        }
++
++        IconButton(
++            onClick = onClose,
++            modifier = Modifier
++                .align(Alignment.TopEnd)
++                .padding(16.dp)
++                .size(48.dp)
++        ) {
++            Icon(
++                painter = StoatIcons.ExitFullscreen.painter(),
++                contentDescription = stringResource(Res.string.voice_action_view_fullscreen),
++                tint = Color.White
++            )
++        }
++    }
++}
++
++private tailrec fun Context.findActivity(): Activity? = when (this) {
++    is Activity -> this
++    is ContextWrapper -> baseContext.findActivity()
++    else -> null
++}
 diff --git a/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt b/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt
 index 727fd98a..1d12ecd0 100644
 --- a/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt
@@ -1064,6 +1252,67 @@ index 00000000..20bb99d4
 +        logcat(LogPriority.WARN) { "UnifiedPush distributor temporarily unavailable" }
 +    }
 +}
+diff --git a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt b/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
+index eb7c0af3..97a20d2d 100644
+--- a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
++++ b/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
+@@ -41,6 +41,7 @@ import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.HorizontalFloatingToolbar
+ import androidx.compose.material3.Icon
++import androidx.compose.material3.IconButton
+ import androidx.compose.material3.ListItem
+ import androidx.compose.material3.ListItemDefaults
+ import androidx.compose.material3.LocalContentColor
+@@ -60,10 +61,12 @@ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.graphicsLayer
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.unit.dp
++import chat.stoat.activities.voice.ScreenShareActivity
+ import chat.stoat.api.StoatAPI
+ import chat.stoat.composables.chat.displayNameInChannel
+ import chat.stoat.core.designsystem.icons.StoatIcons
+@@ -79,6 +82,7 @@ import chat.stoat.shared.resources.voice_action_screen_share
+ import chat.stoat.shared.resources.voice_action_undeafen
+ import chat.stoat.shared.resources.voice_action_unmute
+ import chat.stoat.shared.resources.voice_action_video
++import chat.stoat.shared.resources.voice_action_view_fullscreen
+ import chat.stoat.shared.resources.voice_audio_output
+ import chat.stoat.shared.resources.voice_audio_output_earpiece
+ import chat.stoat.shared.resources.voice_audio_output_speaker
+@@ -201,6 +205,27 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
+                                     scaleType = ScaleType.FitInside,
+                                     modifier = Modifier.fillMaxSize()
+                                 )
++                                if (trackRef.source == Track.Source.SCREEN_SHARE) {
++                                    IconButton(
++                                        onClick = {
++                                            trackRef.participant.identity?.value?.let { id ->
++                                                ScreenShareActivity.start(context, id, channelId)
++                                            }
++                                        },
++                                        modifier = Modifier
++                                            .align(Alignment.TopEnd)
++                                            .padding(4.dp)
++                                            .size(40.dp)
++                                    ) {
++                                        Icon(
++                                            painter = StoatIcons.EnterFullscreen.painter(),
++                                            contentDescription = stringResource(
++                                                Res.string.voice_action_view_fullscreen
++                                            ),
++                                            tint = Color.White
++                                        )
++                                    }
++                                }
+                                 Surface(
+                                     color = MaterialTheme.colorScheme.surfaceContainer.copy(
+                                         alpha = 0.85f
 diff --git a/app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt b/app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt
 index 6fed25da..0f19e6ee 100644
 --- a/app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt
@@ -1733,7 +1982,7 @@ index f7c76759..218e08d7 100644
 \ No newline at end of file
 +}
 diff --git a/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml b/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml
-index 15c6aa65..71c816bf 100644
+index 15c6aa65..100de206 100644
 --- a/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml
 +++ b/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml
 @@ -81,6 +81,13 @@
@@ -1750,7 +1999,16 @@ index 15c6aa65..71c816bf 100644
      <string name="channel_context_sheet_actions_mark_read">Marcar como lido</string>
      <string name="report_submit_error_header">Erro</string>
      <string name="media_viewer_open">Abrir</string>
-@@ -843,6 +850,8 @@
+@@ -726,6 +733,8 @@
+     <string name="voice_action_undeafen">Reativar áudio</string>
+     <string name="voice_action_video">Vídeo</string>
+     <string name="voice_action_screen_share">Compartilhar tela</string>
++    <string name="voice_action_view_fullscreen">Ver em tela cheia</string>
++    <string name="voice_screen_share_ended">Compartilhamento encerrado</string>
+     <string name="voice_action_flip_camera">Inverter a câmera</string>
+     <string name="voice_audio_output">Saída de áudio</string>
+     <string name="voice_audio_output_speaker">Alto-falante</string>
+@@ -843,6 +852,8 @@
      <string name="settings_chat_hint_poorly_formed_settings_keys_key_server_folders">Pastas de servidor</string>
      <string name="settings_notifications_push">Notificações push</string>
      <string name="settings_notifications_system">Configurações do sistema</string>
@@ -1760,7 +2018,7 @@ index 15c6aa65..71c816bf 100644
      <string name="channel_settings_permissions_everyone_description">Permissões disponíveis sem qualquer cargo</string>
      <string name="channel_settings_permissions_role_description">Escolha se o canal permite, herda ou nega cada permissão.</string>
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index cfb879fa..44ad7f8c 100644
+index cfb879fa..6fff1595 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
 @@ -486,6 +486,13 @@
@@ -1777,7 +2035,16 @@ index cfb879fa..44ad7f8c 100644
      <string name="server_context_sheet_actions_leave">Leave</string>
      <string name="server_context_sheet_actions_leave_confirm">Leave %1$s?</string>
      <string name="server_context_sheet_actions_leave_confirm_eyebrow">Until you get invited back, you won't be able to rejoin.</string>
-@@ -946,6 +953,10 @@
+@@ -734,6 +741,8 @@
+     <string name="voice_action_undeafen">Undeafen</string>
+     <string name="voice_action_video">Video</string>
+     <string name="voice_action_screen_share">Share screen</string>
++    <string name="voice_action_view_fullscreen">View fullscreen</string>
++    <string name="voice_screen_share_ended">Screen share ended</string>
+     <string name="voice_action_flip_camera">Flip camera</string>
+ 
+     <string name="voice_audio_output">Audio output</string>
+@@ -946,6 +955,10 @@
      <string name="settings_notifications_push_description">Receive notifications for new messages, mentions, and other updates, even when you're not actively using the app.</string>
      <string name="settings_notifications_system">System Settings</string>
      <string name="settings_notifications_system_description">Manage notification permissions and preferences from your device's system settings.</string>

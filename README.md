@@ -22,6 +22,8 @@
 | [`app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt`](app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt) | `fetchToken()` + `subscribePush()` no login e em toda abertura do chat; `fcmToken` só após subscribe OK; inicia o keep-alive e publica o canal ativo em `ActiveChannel`. O listener antigo da tela foi removido (agora é o serviço que escuta) |
 | [`app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt`](app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt) | Toggle que explica por que o push está desligado, botão para escolher o distribuidor UnifiedPush + **correção do texto sobreposto** (`Column` no `supportingContent`) |
 | [`app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt`](app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt) e [`MainActivity.kt`](app/src/main/java/chat/stoat/activities/MainActivity.kt) | Parar o serviço keep-alive no logout |
+| [`app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt`](app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt) | Botão de **tela cheia** sobre o tile de compartilhamento de tela |
+| [`app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt`](app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt) | **Novo**: activity imersiva que mostra a tela compartilhada inteira (estilo Discord), reaproveitando a sala LiveKit da chamada |
 | [`core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt`](core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt) | `NotificationLevel` (`all` / `mention` / `none` / `muted`), `shouldNotify()` e `setServerLevel()` (salvo nas configurações sincronizadas da conta) |
 | [`app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt`](app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt) | Seletor **Todas as mensagens / Apenas @menções / Nada** no menu de contexto do servidor |
 | [`shared/src/commonMain/composeResources/values/strings.xml`](shared/src/commonMain/composeResources/values/strings.xml) e [`values-pt-rBR/strings.xml`](shared/src/commonMain/composeResources/values-pt-rBR/strings.xml) | Textos novos (erro de push, níveis de notificação, keep-alive) |
@@ -37,8 +39,9 @@ cd for-android
 git apply /caminho/para/stoat-mod.patch        # se reclamar: git apply --3way stoat-mod.patch
 ```
 
-O patch cria `RealtimeKeepAliveService.kt`, `RealtimeNotifier.kt` e
-`BootReceiver.kt`, e altera os demais arquivos da tabela.
+O patch cria `RealtimeKeepAliveService.kt`, `RealtimeNotifier.kt`,
+`BootReceiver.kt` e `ScreenShareActivity.kt`, e altera os demais arquivos da
+tabela.
 
 Depois é só buildar:
 
@@ -119,6 +122,10 @@ também vale no Stoat pelo navegador.
 - **Níveis de notificação por servidor** aplicados tanto ao websocket quanto
   ao push, com seletor no menu do servidor.
 - **Texto sobreposto corrigido** nas configurações de notificação.
+- **Compartilhamento de tela em tela cheia** (estilo Discord): durante a chamada,
+  um botão no canto do tile da tela compartilhada abre a transmissão inteira em
+  uma activity imersiva (barras do sistema escondidas, tela sempre ligada).
+  Se a pessoa parar de compartilhar, aparece "Compartilhamento encerrado".
 
 ## 📲 Sobre o APK
 
