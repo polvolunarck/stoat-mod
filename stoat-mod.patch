@@ -1078,6 +1078,20 @@ index 00000000..729ec4ee
 +        }
 +    }
 +}
+diff --git a/app/src/main/java/chat/stoat/composables/chat/Message.kt b/app/src/main/java/chat/stoat/composables/chat/Message.kt
+index e0f7e951..b24b1247 100644
+--- a/app/src/main/java/chat/stoat/composables/chat/Message.kt
++++ b/app/src/main/java/chat/stoat/composables/chat/Message.kt
+@@ -246,9 +246,6 @@ fun Message(
+     val context = LocalContext.current
+     val uriHandler = LocalUriHandler.current
+     val voiceMessageMetadata = remember(author.badges, message.content, message.attachments) {
+-        if (!author.badges.hasUserBadge(UserBadges.Developer)) {
+-            return@remember null
+-        }
+         val attachment = message.attachments?.singleOrNull()
+         parseVoiceMessageMetadata(message.content).takeIf {
+             attachment?.isValidVoiceMessageAttachment() == true
 diff --git a/app/src/main/java/chat/stoat/composables/chat/MessageField.kt b/app/src/main/java/chat/stoat/composables/chat/MessageField.kt
 index e66b9cbe..eb40a70a 100644
 --- a/app/src/main/java/chat/stoat/composables/chat/MessageField.kt
@@ -1102,12 +1116,13 @@ index e66b9cbe..eb40a70a 100644
                                  valueIsBlank &&
 diff --git a/app/src/main/java/chat/stoat/composables/voice/StreamChatLayout.kt b/app/src/main/java/chat/stoat/composables/voice/StreamChatLayout.kt
 new file mode 100644
-index 00000000..63ffc118
+index 00000000..53e2d109
 --- /dev/null
 +++ b/app/src/main/java/chat/stoat/composables/voice/StreamChatLayout.kt
-@@ -0,0 +1,180 @@
+@@ -0,0 +1,199 @@
 +package chat.stoat.composables.voice
 +
++import android.app.Activity
 +import android.content.res.Configuration
 +import androidx.compose.animation.AnimatedVisibility
 +import androidx.compose.animation.fadeIn
@@ -1117,11 +1132,14 @@ index 00000000..63ffc118
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.WindowInsets
 +import androidx.compose.foundation.layout.aspectRatio
 +import androidx.compose.foundation.layout.fillMaxHeight
 +import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.statusBars
++import androidx.compose.foundation.layout.windowInsetsPadding
 +import androidx.compose.material.icons.Icons
 +import androidx.compose.material.icons.filled.Close
 +import androidx.compose.material3.Icon
@@ -1130,6 +1148,7 @@ index 00000000..63ffc118
 +import androidx.compose.material3.Text
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.runtime.DisposableEffect
 +import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.getValue
 +import androidx.compose.runtime.mutableStateOf
@@ -1140,7 +1159,11 @@ index 00000000..63ffc118
 +import androidx.compose.ui.graphics.Color
 +import androidx.compose.ui.platform.LocalConfiguration
 +import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.platform.LocalView
 +import androidx.compose.ui.unit.dp
++import androidx.core.view.WindowCompat
++import androidx.core.view.WindowInsetsCompat
++import androidx.core.view.WindowInsetsControllerCompat
 +import chat.stoat.activities.voice.ScreenShareActivity
 +import chat.stoat.composables.chat.displayNameInChannel
 +import chat.stoat.core.designsystem.icons.StoatIcons
@@ -1157,9 +1180,6 @@ index 00000000..63ffc118
 +
 +/**
 + * Screen share above the chat (portrait) or beside it (landscape), like Kick/Twitch.
-+ *
-+ * When the user is not watching a share in the voice channel, this simply
-+ * renders the channel chat with [modifier] so the normal screen is untouched.
 + */
 +@Composable
 +fun StreamChatLayout(
@@ -1180,13 +1200,24 @@ index 00000000..63ffc118
 +    )
 +    val stream = tracks.firstOrNull { it.participant.identity?.value == watchedUserId }
 +    if (stream == null) {
-+        // The share ended: fall back to the plain chat.
 +        chat(modifier)
 +        return
 +    }
 +
 +    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 +    if (landscape) {
++        val view = LocalView.current
++        DisposableEffect(Unit) {
++            val activity = view.context as? Activity
++            val window = activity?.window
++            val controller = window?.let { WindowCompat.getInsetsController(it, view) }
++            controller?.systemBarsBehavior =
++                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
++            controller?.hide(WindowInsetsCompat.Type.systemBars())
++            onDispose {
++                controller?.show(WindowInsetsCompat.Type.systemBars())
++            }
++        }
 +        Row(modifier) {
 +            StreamPlayer(
 +                stream = stream,
@@ -1202,7 +1233,10 @@ index 00000000..63ffc118
 +                stream = stream,
 +                room = room,
 +                channelId = channelId,
-+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
++                modifier = Modifier
++                    .fillMaxWidth()
++                    .windowInsetsPadding(WindowInsets.statusBars)
++                    .aspectRatio(16f / 9f)
 +            )
 +            chat(Modifier.fillMaxWidth().weight(1f))
 +        }
@@ -1219,7 +1253,6 @@ index 00000000..63ffc118
 +    val context = LocalContext.current
 +    var showControls by remember { mutableStateOf(true) }
 +
-+    // Hide the buttons 3s after the last tap.
 +    LaunchedEffect(showControls) {
 +        if (showControls) {
 +            delay(3000)
@@ -1286,6 +1319,7 @@ index 00000000..63ffc118
 +        }
 +    }
 +}
+\ No newline at end of file
 diff --git a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt b/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
 index eb7c0af3..ab8ade61 100644
 --- a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
@@ -1503,7 +1537,7 @@ index 6fed25da..8ce19d77 100644
          snapshotFlow { viewModel.showChangelogScreenForId }
              .distinctUntilChanged()
 diff --git a/app/src/main/java/chat/stoat/screens/chat/views/channel/ChannelScreen.kt b/app/src/main/java/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
-index d21c77f9..3ed560b5 100644
+index d21c77f9..2f52c468 100644
 --- a/app/src/main/java/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
 +++ b/app/src/main/java/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
 @@ -160,6 +160,7 @@ import chat.stoat.composables.screens.chat.atoms.RegularMessage
@@ -1514,7 +1548,30 @@ index d21c77f9..3ed560b5 100644
  import chat.stoat.composables.voice.VoiceCallBanner
  import chat.stoat.core.designsystem.icons.StoatIcons
  import chat.stoat.core.designsystem.icons.painter
-@@ -1005,11 +1006,13 @@ fun ChannelScreen(
+@@ -806,9 +807,14 @@ fun ChannelScreen(
+     }
+     // </editor-fold>
+     // <editor-fold desc="Begin UI composition">
++
++    val isWatchingStream = VoiceCallManager.watchingWithChatUserId != null &&
++        VoiceCallManager.activeChannelId == channelId
++
+     Scaffold(
+         contentWindowInsets = WindowInsets.zero,
+         topBar = {
++            if (!isWatchingStream) {
+             Column {
+                 AnimatedVisibility(LocalIsConnected.current) {
+                     Spacer(
+@@ -976,6 +982,7 @@ fun ChannelScreen(
+                 )
+                 VoiceCallBanner()
+             }
++            }
+         }
+     ) { pv ->
+         CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
+@@ -1005,11 +1012,13 @@ fun ChannelScreen(
                          CircularProgressIndicator(modifier = Modifier.size(48.dp))
                      }
                  } else if (ageGateUnlocked) {
@@ -1530,7 +1587,26 @@ index d21c77f9..3ed560b5 100644
                          Box(
                              modifier = Modifier.fillMaxSize(),
                              contentAlignment = Alignment.BottomCenter
-@@ -1899,6 +1902,7 @@ fun ChannelScreen(
+@@ -1308,7 +1317,8 @@ fun ChannelScreen(
+                                             StoatAPI.voiceStateCache[channelId]
+                                                 ?.participants
+                                                 ?.isNotEmpty() == true
+-                                if ((viewModel.channel?.channelType == ChannelType.VoiceChannel ||
++                                if (!isWatchingStream &&
++                                    (viewModel.channel?.channelType == ChannelType.VoiceChannel ||
+                                             viewModel.channel?.voice != null ||
+                                             isDmLikeWithOngoingCall) &&
+                                     channelPermissions has PermissionBit.Connect
+@@ -1480,7 +1490,7 @@ fun ChannelScreen(
+                                                         }
+ 
+                                                         val started = viewModel.sendAttachmentMessage(
+-                                                            content = recording.toMessageContent(),
++                                                            content = "",
+                                                             attachment = FileArgs(
+                                                                 file = file,
+                                                                 filename = filename,
+@@ -1899,6 +1909,7 @@ fun ChannelScreen(
                              }
                          }
                      }
