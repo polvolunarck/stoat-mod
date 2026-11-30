@@ -1,8 +1,18 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index d06a7fc2..13471af4 100644
+index d06a7fc2..68144fa3 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
-@@ -264,6 +264,13 @@ dependencies {
+@@ -63,7 +63,8 @@ android {
+     namespace = "chat.stoat"
+ 
+     defaultConfig {
+-        applicationId = "chat.revolt"
++        // Distinct package so the mod installs side by side with the original Stoat.
++        applicationId = "chat.revolt.mod"
+         minSdk = libs.versions.minSdk.get().toInt()
+         targetSdk = libs.versions.targetSdk.get().toInt()
+         versionCode = Integer.parseInt("001_008_001".replace("_", ""), 10)
+@@ -264,6 +265,13 @@ dependencies {
      implementation(platform(libs.firebase.bom))
      implementation(libs.firebase.messaging)
  
@@ -2043,6 +2053,16 @@ index c4f4f5c6..14f2c22e 100644
 +
 +    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 +}
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 523b6ad3..60f5ee11 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1,4 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name" translatable="false">Stoat</string>
++    <string name="app_name" translatable="false">Stoat Mod</string>
+ </resources>
 diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt
 index f7c76759..218e08d7 100644
 --- a/core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt

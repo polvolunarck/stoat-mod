@@ -12,7 +12,8 @@
 
 | Arquivo | O que foi modificado |
 |---|---|
-| [`app/build.gradle.kts`](app/build.gradle.kts) | Dependência `org.unifiedpush.android:connector:3.3.6` |
+| [`app/build.gradle.kts`](app/build.gradle.kts) | Dependência `org.unifiedpush.android:connector:3.3.6`; `applicationId = chat.revolt.mod` para coexistir com o original |
+| [`app/src/main/res/values/strings.xml`](app/src/main/res/values/strings.xml) | Nome exibido "Stoat Mod" (o original continua "Stoat") |
 | [`app/src/main/AndroidManifest.xml`](app/src/main/AndroidManifest.xml) | Serviços keep-alive e `UnifiedPushService`, receiver de boot e permissões `FOREGROUND_SERVICE_SPECIAL_USE` / `RECEIVE_BOOT_COMPLETED` |
 | [`app/src/main/java/chat/stoat/c2dm/UnifiedPushService.kt`](app/src/main/java/chat/stoat/c2dm/UnifiedPushService.kt) | **Novo**: recebe o Web Push do distribuidor (ntfy), registra o endpoint no Stoat com a chave VAPID do servidor e mostra a notificação estilo Discord com o app fechado |
 | [`app/src/main/java/chat/stoat/c2dm/RealtimeNotifier.kt`](app/src/main/java/chat/stoat/c2dm/RealtimeNotifier.kt) | **Novo**: `ActiveChannel` + `RealtimeNotifier.handle()` — cria a notificação local sem depender da tela do chat |
@@ -58,16 +59,16 @@ export ANDROID_HOME=<seu-android-sdk>
 
 ## 📲 Instalando e atualizando
 
+O mod usa um **package name diferente** (`chat.revolt.mod`, app "Stoat Mod"),
+então ele instala **lado a lado** com o Stoat original (`chat.revolt`). Não é
+preciso desinstalar nada: os dois ficam na gaveta ao mesmo tempo.
+
 Os APKs dos Releases são assinados com um keystore **fixo** deste repositório
 (`signing/mod-keystore.jks.b64`). Por isso, para atualizar de uma build anterior
 do mod basta instalar o APK novo por cima — **não precisa desinstalar**.
 
-Na primeira instalação, se você já tiver o Stoat original da loja, o Android
-vai pedir para desinstalar: as assinaturas são diferentes (a chave oficial do
-Stoat não está disponível). Depois disso, só atualiza.
-
 Cada Release traz no corpo o **histórico de commits desde o release anterior**,
-o commit exato, o commit base e o SHA-256 do APK.
+o package name, o commit exato, o commit base e o SHA-256 do APK.
 
 ## 🔔 Sobre as notificações
 

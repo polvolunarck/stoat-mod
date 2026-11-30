@@ -36,7 +36,12 @@ jobs:
           git status --short | head -30
 
       - name: Prepare google-services.json
-        run: cp source/app/google-services.json.example source/app/google-services.json
+        run: |
+          cp source/app/google-services.json.example source/app/google-services.json
+          # The mod uses a different applicationId so both apps can be installed.
+          sed -i 's/"package_name": "chat.revolt"/"package_name": "chat.revolt.mod"/' \
+            source/app/google-services.json
+          grep 'package_name' source/app/google-services.json
 
       - name: Provide build properties
         run: |
@@ -141,8 +146,12 @@ jobs:
           cd "$GITHUB_WORKSPACE"
 
           SHA256=$(awk '{print $1}' sha256.txt)
-          BODY=$(printf '## O que mudou nesta build\n%s\n\nCommit: %s\nBase: stoatchat/for-android@7bd286fc\nSHA-256: %s\n' \
-            "$CHANGES" "$GITHUB_SHA" "$SHA256")
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          AAPT2="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)/aapt2"
+          PACKAGE=$("$AAPT2" dump badging "$GITHUB_WORKSPACE/stoat-mod-signed.apk" \
+            | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+          BODY=$(printf '## O que mudou nesta build\n%s\n\nPackage: %s\nCommit: %s\nBase: stoatchat/for-android@7bd286fc\nSHA-256: %s\n' \
+            "$CHANGES" "$PACKAGE" "$GITHUB_SHA" "$SHA256")
           printf '%s\n' "$BODY"
 
           PAYLOAD=$(jq -n --arg tag "$TAG" \
