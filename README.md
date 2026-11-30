@@ -56,6 +56,19 @@ export ANDROID_HOME=<seu-android-sdk>
 > (`apksigner sign --ks ...`) antes de instalar, senão o Android avisa
 > *"o pacote parece ser inválido"*.
 
+## 📲 Instalando e atualizando
+
+Os APKs dos Releases são assinados com um keystore **fixo** deste repositório
+(`signing/mod-keystore.jks.b64`). Por isso, para atualizar de uma build anterior
+do mod basta instalar o APK novo por cima — **não precisa desinstalar**.
+
+Na primeira instalação, se você já tiver o Stoat original da loja, o Android
+vai pedir para desinstalar: as assinaturas são diferentes (a chave oficial do
+Stoat não está disponível). Depois disso, só atualiza.
+
+Cada Release traz no corpo o **histórico de commits desde o release anterior**,
+o commit exato, o commit base e o SHA-256 do APK.
+
 ## 🔔 Sobre as notificações
 
 O `google-services.json` do projeto original é um **placeholder**: o Firebase

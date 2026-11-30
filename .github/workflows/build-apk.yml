@@ -27,6 +27,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: mod
+          fetch-depth: 0
 
       - name: Apply mod patch
         run: |
@@ -86,10 +87,6 @@ jobs:
           fi
 
       - name: Sign APK
-        env:
-          KEYSTORE_BASE64: ${{ secrets.MOD_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.MOD_KEYSTORE_PASSWORD }}
-          KEYSTORE_ALIAS: ${{ secrets.MOD_KEYSTORE_ALIAS }}
         run: |
           set -euo pipefail
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -102,19 +99,11 @@ jobs:
           fi
           echo "Signing $APK"
 
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > mod.jks
-            KS_PASS="$KEYSTORE_PASSWORD"
-            KS_ALIAS="${KEYSTORE_ALIAS:-stoat}"
-          else
-            # No secrets configured: use an ephemeral self-signed key.
-            # Uninstall any previous APK before installing this one (different signature).
-            keytool -genkeypair -v -keystore mod.jks -storepass stoat123 -keypass stoat123 \
-              -alias stoat -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=stoat-mod, OU=mod, O=polvolunarck, L=Internet, S=NA, C=BR" > /dev/null
-            KS_PASS=stoat123
-            KS_ALIAS=stoat
-          fi
+          # Fixed keystore committed to the repo: every build has the SAME
+          # signature, so the APK installs as an update over previous mod builds.
+          base64 -d mod/signing/mod-keystore.jks.b64 > mod.jks
+          KS_PASS=stoatmod2026
+          KS_ALIAS=stoat
 
           "$APKSIGNER" sign \
             --ks mod.jks \
@@ -140,9 +129,25 @@ jobs:
           set -euo pipefail
           API="https://api.github.com/repos/$GITHUB_REPOSITORY"
           TAG="mod-build-$GITHUB_RUN_NUMBER"
+
+          # Changes since the previous release tag.
+          cd mod
+          PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          if [ -n "$PREV_TAG" ]; then
+            CHANGES=$(git log --no-merges --pretty=format:'- %s' "$PREV_TAG"..HEAD)
+          else
+            CHANGES=$(git log --no-merges --pretty=format:'- %s' -10)
+          fi
+          cd "$GITHUB_WORKSPACE"
+
+          SHA256=$(awk '{print $1}' sha256.txt)
+          BODY=$(printf '## O que mudou nesta build\n%s\n\nCommit: %s\nBase: stoatchat/for-android@7bd286fc\nSHA-256: %s\n' \
+            "$CHANGES" "$GITHUB_SHA" "$SHA256")
+          printf '%s\n' "$BODY"
+
           PAYLOAD=$(jq -n --arg tag "$TAG" \
             --arg name "stoat-mod APK (build #$GITHUB_RUN_NUMBER)" \
-            --arg body "Automated build of the mod (commit $GITHUB_SHA). Source: stoatchat/for-android." \
+            --arg body "$BODY" \
             '{tag_name:$tag,name:$name,body:$body}')
 
           if ! OUT=$(curl -sS -f -X POST \
