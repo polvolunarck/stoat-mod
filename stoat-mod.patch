@@ -2015,6 +2015,99 @@ index c4f4f5c6..14f2c22e 100644
 +
 +    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 +}
+diff --git a/app/src/main/java/chat/stoat/ui/theme/OverridableColourScheme.kt b/app/src/main/java/chat/stoat/ui/theme/OverridableColourScheme.kt
+index 5848ef59..903e3201 100644
+--- a/app/src/main/java/chat/stoat/ui/theme/OverridableColourScheme.kt
++++ b/app/src/main/java/chat/stoat/ui/theme/OverridableColourScheme.kt
+@@ -30,6 +30,13 @@ import chat.stoat.shared.resources.settings_appearance_colour_overrides_scrim
+ import chat.stoat.shared.resources.settings_appearance_colour_overrides_secondary
+ import chat.stoat.shared.resources.settings_appearance_colour_overrides_secondary_container
+ import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_bright
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_container
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_container_high
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_container_highest
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_container_low
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_container_lowest
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_dim
+ import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_tint
+ import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_variant
+ import chat.stoat.shared.resources.settings_appearance_colour_overrides_tertiary
+@@ -79,6 +86,13 @@ fun OverridableColourScheme.applyFromKeyValueMap(map: Map<String, Int>): Overrid
+             "outline" -> newScheme = newScheme.copy(outline = (value))
+             "outlineVariant" -> newScheme = newScheme.copy(outlineVariant = (value))
+             "scrim" -> newScheme = newScheme.copy(scrim = (value))
++            "surfaceBright" -> newScheme = newScheme.copy(surfaceBright = value)
++            "surfaceDim" -> newScheme = newScheme.copy(surfaceDim = value)
++            "surfaceContainer" -> newScheme = newScheme.copy(surfaceContainer = value)
++            "surfaceContainerHigh" -> newScheme = newScheme.copy(surfaceContainerHigh = value)
++            "surfaceContainerHighest" -> newScheme = newScheme.copy(surfaceContainerHighest = value)
++            "surfaceContainerLow" -> newScheme = newScheme.copy(surfaceContainerLow = value)
++            "surfaceContainerLowest" -> newScheme = newScheme.copy(surfaceContainerLowest = value)
+         }
+     }
+ 
+@@ -116,6 +130,13 @@ fun OverridableColourScheme.getFieldByName(name: String): Int? {
+         "outline" -> outline
+         "outlineVariant" -> outlineVariant
+         "scrim" -> scrim
++        "surfaceBright" -> surfaceBright
++        "surfaceDim" -> surfaceDim
++        "surfaceContainer" -> surfaceContainer
++        "surfaceContainerHigh" -> surfaceContainerHigh
++        "surfaceContainerHighest" -> surfaceContainerHighest
++        "surfaceContainerLow" -> surfaceContainerLow
++        "surfaceContainerLowest" -> surfaceContainerLowest
+         else -> null
+     }
+ }
+@@ -150,7 +171,14 @@ val overridableColourSchemeFieldNames: List<String>
+         "onErrorContainer",
+         "outline",
+         "outlineVariant",
+-        "scrim"
++        "scrim",
++        "surfaceBright",
++        "surfaceDim",
++        "surfaceContainer",
++        "surfaceContainerHigh",
++        "surfaceContainerHighest",
++        "surfaceContainerLow",
++        "surfaceContainerLowest",
+     )
+ 
+ val overridableColourSchemeFieldNameToResource: Map<String, StringResource>
+@@ -183,7 +211,14 @@ val overridableColourSchemeFieldNameToResource: Map<String, StringResource>
+         "onErrorContainer" to Res.string.settings_appearance_colour_overrides_on_error_container,
+         "outline" to Res.string.settings_appearance_colour_overrides_outline,
+         "outlineVariant" to Res.string.settings_appearance_colour_overrides_outline_variant,
+-        "scrim" to Res.string.settings_appearance_colour_overrides_scrim
++        "scrim" to Res.string.settings_appearance_colour_overrides_scrim,
++        "surfaceBright" to Res.string.settings_appearance_colour_overrides_surface_bright,
++        "surfaceDim" to Res.string.settings_appearance_colour_overrides_surface_dim,
++        "surfaceContainer" to Res.string.settings_appearance_colour_overrides_surface_container,
++        "surfaceContainerHigh" to Res.string.settings_appearance_colour_overrides_surface_container_high,
++        "surfaceContainerHighest" to Res.string.settings_appearance_colour_overrides_surface_container_highest,
++        "surfaceContainerLow" to Res.string.settings_appearance_colour_overrides_surface_container_low,
++        "surfaceContainerLowest" to Res.string.settings_appearance_colour_overrides_surface_container_lowest,
+     )
+ 
+ 
+@@ -218,6 +253,13 @@ fun ColorScheme.getFieldByName(name: String): Int? {
+         "outline" -> outline.toArgb()
+         "outlineVariant" -> outlineVariant.toArgb()
+         "scrim" -> scrim.toArgb()
++        "surfaceBright" -> surfaceBright.toArgb()
++        "surfaceDim" -> surfaceDim.toArgb()
++        "surfaceContainer" -> surfaceContainer.toArgb()
++        "surfaceContainerHigh" -> surfaceContainerHigh.toArgb()
++        "surfaceContainerHighest" -> surfaceContainerHighest.toArgb()
++        "surfaceContainerLow" -> surfaceContainerLow.toArgb()
++        "surfaceContainerLowest" -> surfaceContainerLowest.toArgb()
+         else -> null
+     }
+ }
+\ No newline at end of file
 diff --git a/app/src/main/java/chat/stoat/voice/VoiceCallManager.kt b/app/src/main/java/chat/stoat/voice/VoiceCallManager.kt
 index d9bde0d8..ad1d94ff 100644
 --- a/app/src/main/java/chat/stoat/voice/VoiceCallManager.kt
@@ -4106,8 +4199,45 @@ index f7c76759..218e08d7 100644
 -}
 \ No newline at end of file
 +}
+diff --git a/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt b/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt
+index 4964a167..559b95f8 100644
+--- a/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt
++++ b/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt
+@@ -79,5 +79,13 @@ fun OverridableColourScheme.applyTo(colorScheme: ColorScheme): ColorScheme {
+     }
+     scrim?.let { newScheme = newScheme.copy(scrim = Color(it)) }
+ 
++    surfaceBright?.let { newScheme = newScheme.copy(surfaceBright = Color(it)) }
++    surfaceDim?.let { newScheme = newScheme.copy(surfaceDim = Color(it)) }
++    surfaceContainer?.let { newScheme = newScheme.copy(surfaceContainer = Color(it)) }
++    surfaceContainerHigh?.let { newScheme = newScheme.copy(surfaceContainerHigh = Color(it)) }
++    surfaceContainerHighest?.let { newScheme = newScheme.copy(surfaceContainerHighest = Color(it)) }
++    surfaceContainerLow?.let { newScheme = newScheme.copy(surfaceContainerLow = Color(it)) }
++    surfaceContainerLowest?.let { newScheme = newScheme.copy(surfaceContainerLowest = Color(it)) }
++
+     return newScheme
+ }
+diff --git a/core/model/src/commonMain/kotlin/chat/stoat/core/model/data/OverridableColourScheme.kt b/core/model/src/commonMain/kotlin/chat/stoat/core/model/data/OverridableColourScheme.kt
+index fdf71032..835567fa 100644
+--- a/core/model/src/commonMain/kotlin/chat/stoat/core/model/data/OverridableColourScheme.kt
++++ b/core/model/src/commonMain/kotlin/chat/stoat/core/model/data/OverridableColourScheme.kt
+@@ -32,5 +32,12 @@ data class OverridableColourScheme(
+     val onErrorContainer: Int? = null,
+     val outline: Int? = null,
+     val outlineVariant: Int? = null,
+-    val scrim: Int? = null
++    val scrim: Int? = null,
++    val surfaceBright: Int? = null,
++    val surfaceDim: Int? = null,
++    val surfaceContainer: Int? = null,
++    val surfaceContainerHigh: Int? = null,
++    val surfaceContainerHighest: Int? = null,
++    val surfaceContainerLow: Int? = null,
++    val surfaceContainerLowest: Int? = null,
+ )
+\ No newline at end of file
 diff --git a/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml b/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml
-index 15c6aa65..6119fa1b 100644
+index 15c6aa65..07be663f 100644
 --- a/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml
 +++ b/shared/src/commonMain/composeResources/values-pt-rBR/strings.xml
 @@ -81,6 +81,13 @@
@@ -4124,7 +4254,21 @@ index 15c6aa65..6119fa1b 100644
      <string name="channel_context_sheet_actions_mark_read">Marcar como lido</string>
      <string name="report_submit_error_header">Erro</string>
      <string name="media_viewer_open">Abrir</string>
-@@ -726,6 +733,13 @@
+@@ -366,6 +373,13 @@
+     <string name="settings_appearance_colour_overrides_surface_variant">Variante da Superfície</string>
+     <string name="settings_appearance_colour_overrides_on_surface_variant">Na Variante da Superfície</string>
+     <string name="settings_appearance_colour_overrides_surface_tint">Tom da Superfície</string>
++    <string name="settings_appearance_colour_overrides_surface_bright">Superfície Clara</string>
++    <string name="settings_appearance_colour_overrides_surface_dim">Superfície Escura</string>
++    <string name="settings_appearance_colour_overrides_surface_container">Contêiner (cards, campo de mensagem)</string>
++    <string name="settings_appearance_colour_overrides_surface_container_high">Contêiner Alto (menus, painéis)</string>
++    <string name="settings_appearance_colour_overrides_surface_container_highest">Contêiner Mais Alto</string>
++    <string name="settings_appearance_colour_overrides_surface_container_low">Contêiner Baixo (janelas de baixo)</string>
++    <string name="settings_appearance_colour_overrides_surface_container_lowest">Contêiner Mais Baixo</string>
+     <string name="settings_appearance_colour_overrides_inverse_on_surface">Inverter Na Superfície</string>
+     <string name="settings_appearance_colour_overrides_error">Erro</string>
+     <string name="settings_appearance_colour_overrides_on_error">No Erro</string>
+@@ -726,6 +740,13 @@
      <string name="voice_action_undeafen">Reativar áudio</string>
      <string name="voice_action_video">Vídeo</string>
      <string name="voice_action_screen_share">Compartilhar tela</string>
@@ -4139,7 +4283,7 @@ index 15c6aa65..6119fa1b 100644
      <string name="voice_audio_output">Saída de áudio</string>
      <string name="voice_audio_output_speaker">Alto-falante</string>
 diff --git a/shared/src/commonMain/composeResources/values/strings.xml b/shared/src/commonMain/composeResources/values/strings.xml
-index cfb879fa..2d112364 100644
+index cfb879fa..512a3200 100644
 --- a/shared/src/commonMain/composeResources/values/strings.xml
 +++ b/shared/src/commonMain/composeResources/values/strings.xml
 @@ -486,6 +486,13 @@
@@ -4170,7 +4314,21 @@ index cfb879fa..2d112364 100644
      <string name="voice_action_flip_camera">Flip camera</string>
  
      <string name="voice_audio_output">Audio output</string>
-@@ -946,6 +960,8 @@
+@@ -908,6 +922,13 @@
+     <string name="settings_appearance_colour_overrides_surface_variant">Surface Variant</string>
+     <string name="settings_appearance_colour_overrides_on_surface_variant">On Surface Variant</string>
+     <string name="settings_appearance_colour_overrides_surface_tint">Surface Tint</string>
++    <string name="settings_appearance_colour_overrides_surface_bright">Surface Bright</string>
++    <string name="settings_appearance_colour_overrides_surface_dim">Surface Dim</string>
++    <string name="settings_appearance_colour_overrides_surface_container">Surface Container</string>
++    <string name="settings_appearance_colour_overrides_surface_container_high">Surface Container High</string>
++    <string name="settings_appearance_colour_overrides_surface_container_highest">Surface Container Highest</string>
++    <string name="settings_appearance_colour_overrides_surface_container_low">Surface Container Low</string>
++    <string name="settings_appearance_colour_overrides_surface_container_lowest">Surface Container Lowest</string>
+     <string name="settings_appearance_colour_overrides_inverse_surface">Inverse Surface</string>
+     <string name="settings_appearance_colour_overrides_inverse_on_surface">Inverse On Surface</string>
+     <string name="settings_appearance_colour_overrides_error">Error</string>
+@@ -946,6 +967,8 @@
      <string name="settings_notifications_push_description">Receive notifications for new messages, mentions, and other updates, even when you're not actively using the app.</string>
      <string name="settings_notifications_system">System Settings</string>
      <string name="settings_notifications_system_description">Manage notification permissions and preferences from your device's system settings.</string>
