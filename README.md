@@ -12,18 +12,22 @@
 
 | Arquivo | O que foi modificado |
 |---|---|
-| [`app/build.gradle.kts`](app/build.gradle.kts) | Dependência `org.unifiedpush.android:connector:3.3.6`; `applicationId = chat.revolt.mod` para coexistir com o original |
+| [`app/build.gradle.kts`](app/build.gradle.kts) | `applicationId = chat.revolt.mod` para coexistir com o original; dependência UnifiedPush/ntfy **removida** |
 | [`app/src/main/res/values/strings.xml`](app/src/main/res/values/strings.xml) | Nome exibido "Stoat Mod" (o original continua "Stoat") |
-| [`app/src/main/AndroidManifest.xml`](app/src/main/AndroidManifest.xml) | Serviços keep-alive e `UnifiedPushService`, receiver de boot e permissões `FOREGROUND_SERVICE_SPECIAL_USE` / `RECEIVE_BOOT_COMPLETED` |
-| [`app/src/main/java/chat/stoat/c2dm/UnifiedPushService.kt`](app/src/main/java/chat/stoat/c2dm/UnifiedPushService.kt) | **Novo**: recebe o Web Push do distribuidor (ntfy), registra o endpoint no Stoat com a chave VAPID do servidor e mostra a notificação estilo Discord com o app fechado |
+| [`app/src/main/AndroidManifest.xml`](app/src/main/AndroidManifest.xml) | Serviço keep-alive, receiver de boot e permissões `FOREGROUND_SERVICE_SPECIAL_USE` / `RECEIVE_BOOT_COMPLETED`; serviço `UnifiedPushService` removido |
+| `app/src/main/java/chat/stoat/c2dm/UnifiedPushService.kt` | **Removido** — nada de ntfy/UnifiedPush sobra no mod |
 | [`app/src/main/java/chat/stoat/c2dm/RealtimeNotifier.kt`](app/src/main/java/chat/stoat/c2dm/RealtimeNotifier.kt) | **Novo**: `ActiveChannel` + `RealtimeNotifier.handle()` — cria a notificação local sem depender da tela do chat |
 | [`app/src/main/java/chat/stoat/services/RealtimeKeepAliveService.kt`](app/src/main/java/chat/stoat/services/RealtimeKeepAliveService.kt) | Serviço em primeiro plano ("Stoat conectado") que escuta o websocket, faz login/reconexão sozinho se o processo foi recriado e repassa os frames ao `RealtimeNotifier` |
 | [`app/src/main/java/chat/stoat/services/BootReceiver.kt`](app/src/main/java/chat/stoat/services/BootReceiver.kt) | **Novo**: religa o serviço após `BOOT_COMPLETED` |
 | [`app/src/main/java/chat/stoat/c2dm/HandlerService.kt`](app/src/main/java/chat/stoat/c2dm/HandlerService.kt) | Push robusto: não descarta mensagem por falta de `image`/`body`, monta a notificação fora da main thread, `onNewToken` à prova de falha, filtro por nível de notificação, `postMessageNotification()` compartilhada |
 | [`app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt`](app/src/main/java/chat/stoat/screens/chat/ChatRouterScreen.kt) | `fetchToken()` + `subscribePush()` no login e em toda abertura do chat; `fcmToken` só após subscribe OK; inicia o keep-alive e publica o canal ativo em `ActiveChannel`. O listener antigo da tela foi removido (agora é o serviço que escuta) |
-| [`app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt`](app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt) | Toggle que explica por que o push está desligado, botão para escolher o distribuidor UnifiedPush + **correção do texto sobreposto** (`Column` no `supportingContent`) |
+| [`app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt`](app/src/main/java/chat/stoat/screens/settings/NotificationsSettingsScreen.kt) | Toggle que explica por que o push está desligado + **correção do texto sobreposto** (`Column` no `supportingContent`); bloco do ntfy removido |
 | [`app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt`](app/src/main/java/chat/stoat/screens/settings/SettingsScreen.kt) e [`MainActivity.kt`](app/src/main/java/chat/stoat/activities/MainActivity.kt) | Parar o serviço keep-alive no logout |
-| [`app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt`](app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt) | Botão de **tela cheia** sobre o tile de compartilhamento de tela |
+| [`app/src/main/java/chat/stoat/composables/chat/MessageField.kt`](app/src/main/java/chat/stoat/composables/chat/MessageField.kt) | Botão de microfone liberado (a condição do experimento interno foi removida) |
+| [`app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt`](app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt) | Botões de **tela cheia** e de **assistir com o chat** sobre o tile da transmissão |
+| [`app/src/main/java/chat/stoat/composables/voice/StreamChatLayout.kt`](app/src/main/java/chat/stoat/composables/voice/StreamChatLayout.kt) | **Novo**: layout Kick — vídeo em cima + chat embaixo (vertical) ou vídeo à esquerda + chat à direita (horizontal) |
+| [`app/src/main/java/chat/stoat/voice/VoiceCallManager.kt`](app/src/main/java/chat/stoat/voice/VoiceCallManager.kt) e [`ChannelScreen.kt`](app/src/main/java/chat/stoat/screens/chat/views/channel/ChannelScreen.kt) | Guardam qual transmissão está sendo assistida e enrolam o chat no `StreamChatLayout` |
+| [`app/src/main/res/values/ic_launcher_background.xml`](app/src/main/res/values/ic_launcher_background.xml), [`drawable/ic_launcher_foreground.xml`](app/src/main/res/drawable/ic_launcher_foreground.xml) e `mipmap-*/ic_launcher*.webp` | Ícone do app com **cores invertidas** |
 | [`app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt`](app/src/main/java/chat/stoat/activities/voice/ScreenShareActivity.kt) | **Novo**: activity imersiva que mostra a tela compartilhada inteira (estilo Discord), com seletor de qualidade (baixa/média/alta) e botão de janela flutuante (PiP) |
 | [`core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt`](core/api/src/commonMain/kotlin/chat/stoat/api/settings/NotificationSettingsProvider.kt) | `NotificationLevel` (`all` / `mention` / `none` / `muted`), `shouldNotify()` e `setServerLevel()` (salvo nas configurações sincronizadas da conta) |
 | [`app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt`](app/src/main/java/chat/stoat/sheets/ServerContextSheet.kt) | Seletor **Todas as mensagens / Apenas @menções / Nada** no menu de contexto do servidor |
@@ -41,8 +45,8 @@ git apply /caminho/para/stoat-mod.patch        # se reclamar: git apply --3way s
 ```
 
 O patch cria `RealtimeKeepAliveService.kt`, `RealtimeNotifier.kt`,
-`BootReceiver.kt` e `ScreenShareActivity.kt`, e altera os demais arquivos da
-tabela.
+`BootReceiver.kt`, `ScreenShareActivity.kt` e `StreamChatLayout.kt`, e altera os
+demais arquivos da tabela. Inclui também os binários do ícone invertido.
 
 Depois é só buildar:
 
@@ -90,26 +94,12 @@ Para esconder a notificação fixa "Stoat conectado": segure a notificação →
 Stoat → Notificações → desligar só **Conexão**). No Android 14+ também basta
 deslizar a notificação para o lado. O serviço continua funcionando.
 
-### 📵 Notificações com o app totalmente fechado (UnifiedPush / ntfy)
+### 📵 Sem ntfy / UnifiedPush
 
-Para receber mensagens mesmo quando o Stoat não está rodando, use um
-**distribuidor UnifiedPush**. O recomendado é o **ntfy**:
-
-1. Instale o **ntfy** (F-Droid ou Play Store) e abra o app uma vez.
-2. No Stoat: **Configurações → Notificações → Notificações com o app fechado
-   (ntfy)** e selecione o ntfy quando o Android perguntar o distribuidor.
-3. Volte ao Stoat e ative **Push Notifications** (o app registra o endpoint
-   Web Push no servidor do Stoat usando a chave VAPID dele).
-4. No Android, liberte bateria sem restrições para **Stoat** **e para o ntfy**.
-
-O `UnifiedPushService` descriptografa o payload que o `pushd` do Stoat envia
-(autor, texto, avatar, canal e ID da mensagem) e usa a mesma notificação
-**MessagingStyle** com responder/marcar como lida e link direto para o canal.
-Os níveis por servidor (`all` / `mention` / `none` / `muted`) também são
-respeitados nesse caminho.
-
-> Quando há um distribuidor instalado, o app **não inscreve o token FCM** —
-> isso evita que a inscrição Web Push seja substituída no servidor.
+O suporte a **ntfy/UnifiedPush foi removido**: dependência, serviço, código de
+registro, opção nas configurações e strings foram apagados. As notificações com
+a tela apagada continuam funcionando pelo **RealtimeKeepAliveService** (desde
+que o app não seja forçado a parar).
 
 O padrão é: **todas as mensagens em DMs/grupos, só @menções em canais de
 servidor**. Em cada servidor você pode mudar segurando o ícone do servidor →
@@ -131,8 +121,8 @@ também vale no Stoat pelo navegador.
 - **Keep-alive que realmente notifica**: o serviço escuta o websocket e cria as
   notificações mesmo com a tela do chat destruída; reconecta e faz login após
   recriação do processo e volta a rodar depois do reboot.
-- **UnifiedPush/ntfy**: endpoint Web Push inscrito no Stoat com a chave VAPID
-  oficial; notificação estilo Discord mesmo com o app fechado.
+- **ntfy/UnifiedPush removido por completo** — nenhuma referência sobra no
+  código; o keep-alive continua cuidando das notificações com a tela apagada.
 - **Níveis de notificação por servidor** aplicados tanto ao websocket quanto
   ao push, com seletor no menu do servidor.
 - **Texto sobreposto corrigido** nas configurações de notificação.
@@ -145,6 +135,16 @@ também vale no Stoat pelo navegador.
 - **Janela flutuante (PiP)**: o botão de janela flutuante minimiza a transmissão
   para o picture-in-picture do Android, permitindo usar outros apps enquanto
   continua assistindo. Toque na janela para voltar à tela cheia.
+- **Mensagens de voz liberadas**: o botão de microfone no campo de texto aparece
+  para todo mundo (antes exigia o selo de desenvolvedor do Stoat). Gravação,
+  cancelamento ao deslizar e player na mensagem já existiam no app.
+- **Assistir transmissão com o chat (estilo Kick)**: na chamada, o botão de chat
+  no tile da transmissão abre o chat do canal com o vídeo em cima (vertical) ou
+  à esquerda (horizontal). Toque no vídeo mostra/esconde os controles; o botão
+  de tela cheia e o X para voltar ao chat normal estão no canto. Se a
+  transmissão acabar, o chat volta ao layout normal sozinho.
+- **Ícone com cores invertidas** (fundo claro, desenho escuro), tanto no ícone
+  adaptativo quanto nos PNG/WebP legados.
 
 ## 📲 Sobre o APK
 
@@ -154,12 +154,9 @@ no commit base, aplica `stoat-mod.patch`, compila, assina e publica o arquivo
 em **[Releases](../../releases)** (o artifact também fica disponível na aba
 *Actions* da última execução).
 
-> **Assinatura:** sem segredos configurados o Action gera uma chave
-> autoassinada nova a cada build — nesse caso **desinstale o APK anterior**
-> antes de instalar (o Android não aceita atualizar com outra assinatura).
-> Para manter a mesma assinatura entre builds, adicione os *Secrets* do repo:
-> `MOD_KEYSTORE_BASE64` (keystore em base64), `MOD_KEYSTORE_PASSWORD` e
-> `MOD_KEYSTORE_ALIAS`.
+> **Assinatura:** o Action usa o keystore fixo em
+> `signing/mod-keystore.jks.b64`, então todas as builds têm a **mesma chave** e
+> instalam como atualização umas das outras.
 
 ## 📜 Licença
 
