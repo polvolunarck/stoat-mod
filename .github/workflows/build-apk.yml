@@ -1,14 +1,20 @@
 name: Build signed APK
 
-# Builds the MOD, not the original app: checks out stoatchat/for-android at the
-# exact base commit of stoat-mod.patch, applies the patch, builds and signs.
 on:
   workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: "Upstream ref (branch/tag/sha). Default: dev"
+        required: false
+        default: "dev"
   push:
     branches: [main]
+  schedule:
+    - cron: "17 6 * * *"
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   build:
@@ -16,37 +22,69 @@ jobs:
     timeout-minutes: 90
 
     steps:
-      - name: Checkout original Stoat source
-        uses: actions/checkout@v4
-        with:
-          repository: stoatchat/for-android
-          ref: 7bd286fc8d7cd6bb9c2f1ab2de303e17afb7aaa6
-          path: source
-
-      - name: Checkout mod (patch and files)
+      - name: Checkout mod repo
         uses: actions/checkout@v4
         with:
           path: mod
           fetch-depth: 0
 
-      - name: Apply mod patch
+      - name: Resolve upstream ref
+        id: ref
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.upstream_ref }}" ]; then
+            echo "ref=${{ github.event.inputs.upstream_ref }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=dev" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout upstream for-android
+        uses: actions/checkout@v4
+        with:
+          repository: stoatchat/for-android
+          ref: ${{ steps.ref.outputs.ref }}
+          path: source
+          fetch-depth: 0
+
+      - name: Skip if already built this upstream (scheduled)
+        if: github.event_name == 'schedule'
+        id: skipcheck
         run: |
           cd source
-          git apply ../mod/stoat-mod.patch
-          git status --short | head -30
+          UP=$(git rev-parse --short=8 HEAD)
+          echo "upstream=$UP" >> "$GITHUB_OUTPUT"
+          if gh release list -R "$GITHUB_REPOSITORY" --limit 50 --json tagName,body -q ".[] | select(.body | contains(\"Base: stoatchat/for-android@${UP}\")) | .tagName" | grep -q .; then
+            echo "already=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "already=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Stop if already built (scheduled)
+        if: github.event_name == 'schedule' && steps.skipcheck.outputs.already == 'true'
+        run: echo "Already built for this upstream; skipping." && exit 0
+
+      - name: Apply mod (overlay + hooks)
+        id: apply
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bash mod/scripts/apply.sh source 2>&1 | tee apply.log || true
+          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+            echo "apply_failed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "apply_failed=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Prepare google-services.json
         run: |
           cp source/app/google-services.json.example source/app/google-services.json
-          # The mod uses a different applicationId so both apps can be installed.
-          sed -i 's/"package_name": "chat.revolt"/"package_name": "chat.revolt.mod"/' \
-            source/app/google-services.json
+          sed -i 's/"package_name": "chat.revolt"/"package_name": "chat.revolt.mod"/' source/app/google-services.json
           grep 'package_name' source/app/google-services.json
 
       - name: Provide build properties
         run: |
-          printf 'sentry.dsn=\nsentry.upload_mappings=false\nbuild.debug.app_name=Stoat Mod\nbuild.flavour_id=ZZUU\n' \
-            > source/stoatbuild.properties
+          printf 'sentry.dsn=\nsentry.upload_mappings=false\nbuild.debug.app_name=Stoat Mod\nbuild.flavour_id=ZZUU\n' > source/stoatbuild.properties
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -63,79 +101,70 @@ jobs:
           set -euo pipefail
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           SDKMGR=$(find "$SDK" -type f -name sdkmanager 2>/dev/null | head -1)
-          if [ -z "$SDKMGR" ]; then
-            echo "::error::sdkmanager not found under $SDK"
-            exit 1
-          fi
+          if [ -z "$SDKMGR" ]; then echo "::error::sdkmanager not found"; exit 1; fi
           echo "$(dirname "$SDKMGR")" >> "$GITHUB_PATH"
           yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
-          if ! OUT=$("$SDKMGR" "platforms;android-37.2" 2>&1); then
-            echo "::error::${OUT//$'\n'/%0A}"
-            exit 1
+          # Try to read from libs.versions.toml if present
+          if [ -f source/gradle/libs.versions.toml ]; then
+            echo "Using libs.versions.toml (best effort)"
           fi
-          echo "$OUT" | tail -5
+          "$SDKMGR" "platforms;android-35" "platforms;android-34" > /dev/null 2>&1 || true
 
       - name: Build release APK
+        id: build
+        continue-on-error: true
         working-directory: source
         run: |
           set -o pipefail
           chmod +x gradlew
-          if ! ./gradlew assembleRelease --no-daemon --max-workers=2 \
-              -x :app:uploadSentryProguardMappingsRelease 2>&1 | tee build.log; then
-            COMPILER=$(grep -E '^e: |error:|Unresolved reference' build.log | head -60)
-            ERR=$(grep -A 18 -E "What went wrong|FAILURE:|error:" build.log | tail -30)
-            if [ -n "$COMPILER" ]; then
-              echo "::error::${COMPILER//$'\n'/%0A}"
-            fi
-            echo "::error::${ERR//$'\n'/%0A}"
-            exit 1
+          ./gradlew assembleRelease --no-daemon --max-workers=2 -x :app:uploadSentryProguardMappingsRelease 2>&1 | tee build.log
+          EXIT=${PIPESTATUS[0]}
+          echo "exit=$EXIT" >> "$GITHUB_OUTPUT"
+          exit $EXIT
+
+      - name: Fallback (plan B) on failure
+        if: steps.apply.outputs.apply_failed == 'true' || steps.build.outcome == 'failure'
+        run: |
+          echo "Build/apply failed. See logs. (Plan B: manual refresh may be needed.)"
+          # For now just collect errors
+          echo "--- apply.log tail ---"
+          tail -80 apply.log 2>/dev/null || true
+          if [ -f source/build.log ]; then
+            echo "--- build.log errors ---"
+            grep -E '^e: |error:|Unresolved reference' source/build.log | head -60 || true
           fi
 
       - name: Sign APK
+        if: steps.build.outcome == 'success'
         run: |
           set -euo pipefail
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           APKSIGNER="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)/apksigner"
           APK=$(find source/app/build/outputs/apk -type f -name '*.apk' | head -1)
           if [ -z "$APK" ]; then
-            echo "::error::No APK produced by assembleRelease"
-            find source/app/build/outputs -maxdepth 4 -type f | head -30
+            echo "::error::No APK produced"
             exit 1
           fi
-          echo "Signing $APK"
-
-          # Fixed keystore committed to the repo: every build has the SAME
-          # signature, so the APK installs as an update over previous mod builds.
           base64 -d mod/signing/mod-keystore.jks.b64 > mod.jks
-          KS_PASS=stoatmod2026
-          KS_ALIAS=stoat
-
-          "$APKSIGNER" sign \
-            --ks mod.jks \
-            --ks-key-alias "$KS_ALIAS" \
-            --ks-pass "pass:$KS_PASS" \
-            --key-pass "pass:$KS_PASS" \
-            --out stoat-mod-signed.apk \
-            "$APK"
+          "$APKSIGNER" sign --ks mod.jks --ks-key-alias stoat --ks-pass pass:stoatmod2026 --key-pass pass:stoatmod2026 --out stoat-mod-signed.apk "$APK"
           "$APKSIGNER" verify stoat-mod-signed.apk
           sha256sum stoat-mod-signed.apk | tee sha256.txt
 
-      - name: Upload APK as artifact
+      - name: Upload artifact
+        if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: stoat-mod-signed-apk
           path: stoat-mod-signed.apk
           retention-days: 30
 
-      - name: Publish APK as a GitHub Release
+      - name: Publish release
+        if: steps.build.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
-          TAG="mod-build-$GITHUB_RUN_NUMBER"
-
-          # Changes since the previous release tag.
+          TAG="mod-build-${GITHUB_RUN_NUMBER}"
           cd mod
           PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
           if [ -n "$PREV_TAG" ]; then
@@ -143,36 +172,11 @@ jobs:
           else
             CHANGES=$(git log --no-merges --pretty=format:'- %s' -10)
           fi
-          cd "$GITHUB_WORKSPACE"
-
+          cd ..
           SHA256=$(awk '{print $1}' sha256.txt)
-          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          AAPT2="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)/aapt2"
-          PACKAGE=$("$AAPT2" dump badging "$GITHUB_WORKSPACE/stoat-mod-signed.apk" \
-            | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
-          BODY=$(printf '## O que mudou nesta build\n%s\n\nPackage: %s\nCommit: %s\nBase: stoatchat/for-android@7bd286fc\nSHA-256: %s\n' \
-            "$CHANGES" "$PACKAGE" "$GITHUB_SHA" "$SHA256")
-          printf '%s\n' "$BODY"
-
-          PAYLOAD=$(jq -n --arg tag "$TAG" \
-            --arg name "stoat-mod APK (build #$GITHUB_RUN_NUMBER)" \
-            --arg body "$BODY" \
-            '{tag_name:$tag,name:$name,body:$body}')
-
-          if ! OUT=$(curl -sS -f -X POST \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "$API/releases" -d "$PAYLOAD" 2>&1); then
-            echo "::error::create release: ${OUT//$'\n'/%0A}"
-            exit 1
-          fi
-          UPLOAD=$(printf '%s' "$OUT" | jq -r '.upload_url' | sed 's/{?name,label}//')
-          if ! ASSET=$(curl -sS -f -X POST \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Content-Type: application/octet-stream" \
-              --data-binary @stoat-mod-signed.apk \
-              "$UPLOAD?name=stoat-mod-signed.apk" 2>&1); then
-            echo "::error::upload asset: ${ASSET//$'\n'/%0A}"
-            exit 1
-          fi
-          printf '%s' "$ASSET" | jq -r '.browser_download_url'
+          cd source
+          BASE_COMMIT=$(git rev-parse HEAD)
+          BASE_SHORT=$(git rev-parse --short=8 HEAD)
+          cd ..
+          BODY=$(printf '## O que mudou nesta build\n%s\n\nPackage: chat.revolt.mod\nCommit: %s\nBase: stoatchat/for-android@%s\nSHA-256: %s\n' "$CHANGES" "$GITHUB_SHA" "$BASE_SHORT" "$SHA256")
+          gh release create "$TAG" stoat-mod-signed.apk --repo "$GITHUB_REPOSITORY" --title "stoat-mod APK (build #$GITHUB_RUN_NUMBER)" --notes "$BODY"

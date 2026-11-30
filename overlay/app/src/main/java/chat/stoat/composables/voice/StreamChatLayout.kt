@@ -1,0 +1,199 @@
+package chat.stoat.composables.voice
+
+import android.app.Activity
+import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import chat.stoat.activities.voice.ScreenShareActivity
+import chat.stoat.composables.chat.displayNameInChannel
+import chat.stoat.core.designsystem.icons.StoatIcons
+import chat.stoat.core.designsystem.icons.painter
+import chat.stoat.voice.VoiceCallManager
+import io.livekit.android.compose.local.RoomLocal
+import io.livekit.android.compose.state.rememberTracks
+import io.livekit.android.compose.types.TrackReference
+import io.livekit.android.compose.ui.ScaleType
+import io.livekit.android.compose.ui.VideoTrackView
+import io.livekit.android.room.Room
+import io.livekit.android.room.track.Track
+import kotlinx.coroutines.delay
+
+/**
+ * Screen share above the chat (portrait) or beside it (landscape), like Kick/Twitch.
+ */
+@Composable
+fun StreamChatLayout(
+    channelId: String,
+    modifier: Modifier = Modifier,
+    chat: @Composable (Modifier) -> Unit,
+) {
+    val room = VoiceCallManager.room
+    val watchedUserId = chat.stoat.mod.ModVoiceState.watchingWithChatUserId
+    if (room == null || watchedUserId == null || VoiceCallManager.activeChannelId != channelId) {
+        chat(modifier)
+        return
+    }
+
+    val tracks by rememberTracks(
+        sources = listOf(Track.Source.SCREEN_SHARE),
+        passedRoom = room
+    )
+    val stream = tracks.firstOrNull { it.participant.identity?.value == watchedUserId }
+    if (stream == null) {
+        chat(modifier)
+        return
+    }
+
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    if (landscape) {
+        val view = LocalView.current
+        DisposableEffect(Unit) {
+            val activity = view.context as? Activity
+            val window = activity?.window
+            val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+            controller?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+            onDispose {
+                controller?.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        Row(modifier) {
+            StreamPlayer(
+                stream = stream,
+                room = room,
+                channelId = channelId,
+                modifier = Modifier.weight(0.66f).fillMaxHeight()
+            )
+            chat(Modifier.weight(0.34f).fillMaxHeight())
+        }
+    } else {
+        Column(modifier) {
+            StreamPlayer(
+                stream = stream,
+                room = room,
+                channelId = channelId,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .aspectRatio(16f / 9f)
+            )
+            chat(Modifier.fillMaxWidth().weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun StreamPlayer(
+    stream: TrackReference,
+    room: Room,
+    channelId: String,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var showControls by remember { mutableStateOf(true) }
+
+    LaunchedEffect(showControls) {
+        if (showControls) {
+            delay(3000)
+            showControls = false
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .background(Color.Black)
+            .clickable { showControls = !showControls }
+    ) {
+        CompositionLocalProvider(RoomLocal provides room) {
+            VideoTrackView(
+                trackReference = stream,
+                room = room,
+                scaleType = ScaleType.FitInside,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showControls,
+            modifier = Modifier.align(Alignment.TopEnd),
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Row {
+                IconButton(onClick = {
+                    stream.participant.identity?.value?.let { id ->
+                        ScreenShareActivity.start(context, id, channelId)
+                    }
+                }) {
+                    Icon(
+                        painter = StoatIcons.EnterFullscreen.painter(),
+                        contentDescription = null,
+                        tint = Color.White
+                    )
+                }
+                IconButton(onClick = { chat.stoat.mod.ModVoiceState.watchingWithChatUserId = null }) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = null,
+                        tint = Color.White
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showControls,
+            modifier = Modifier.align(Alignment.BottomStart),
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Text(
+                text = stream.participant.identity?.value
+                    ?.let { displayNameInChannel(it, channelId) }
+                    ?: "",
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(8.dp)
+            )
+        }
+    }
+}

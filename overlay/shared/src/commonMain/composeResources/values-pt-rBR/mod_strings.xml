@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_context_sheet_notifications">Configurações de notificação do servidor</string>
+    <string name="server_context_sheet_notifications_all">Todas as mensagens</string>
+    <string name="server_context_sheet_notifications_mention">Apenas @menções</string>
+    <string name="server_context_sheet_notifications_none">Nada</string>
+    <string name="keepalive_notification_title">Stoat conectado</string>
+    <string name="keepalive_notification_text">Mantendo conexão aberta para notificações.</string>
+    <string name="notification_channel_keepalive">Conexão</string>
+    <string name="voice_action_view_fullscreen">Tela cheia</string>
+    <string name="voice_action_floating_window">Assistir com o chat</string>
+    <string name="voice_screen_share_ended">Transmissão encerrada</string>
+    <string name="voice_quality">Qualidade</string>
+    <string name="voice_quality_low">Baixa</string>
+    <string name="voice_quality_medium">Média</string>
+    <string name="voice_quality_high">Alta</string>
+    <string name="settings_appearance_colour_overrides_surface_bright">Superfície Clara</string>
+    <string name="settings_appearance_colour_overrides_surface_dim">Superfície Escura</string>
+    <string name="settings_appearance_colour_overrides_surface_container">Contêiner (cards, campo de mensagem)</string>
+    <string name="settings_appearance_colour_overrides_surface_container_high">Contêiner Alto (menus, painéis)</string>
+    <string name="settings_appearance_colour_overrides_surface_container_highest">Contêiner Mais Alto</string>
+    <string name="settings_appearance_colour_overrides_surface_container_low">Contêiner Baixo (janelas de baixo)</string>
+    <string name="settings_appearance_colour_overrides_surface_container_lowest">Contêiner Mais Baixo</string>
+</resources>

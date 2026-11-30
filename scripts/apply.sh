@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ $# -lt 1 ]; then
+  echo "Usage: $0 <path-to-for-android>" >&2
+  exit 1
+fi
+TARGET="$1"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MOD_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+if [ ! -d "$TARGET/.git" ]; then
+  echo "Error: $TARGET is not a git repo" >&2
+  exit 1
+fi
+
+echo "Copying overlay into $TARGET ..."
+cp -a "$MOD_ROOT/overlay/." "$TARGET/"
+
+echo "Applying patches/hooks.patch ..."
+if ! (cd "$TARGET" && git apply --3way "$MOD_ROOT/patches/hooks.patch"); then
+  echo "Apply failed (conflicts). Conflicted files:" >&2
+  (cd "$TARGET" && git diff --name-only --diff-filter=U >&2) || true
+  exit 1
+fi
+
+echo "Done."

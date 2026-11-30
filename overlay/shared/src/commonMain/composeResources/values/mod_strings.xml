@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_context_sheet_notifications">Server notification settings</string>
+    <string name="server_context_sheet_notifications_all">All messages</string>
+    <string name="server_context_sheet_notifications_mention">Only @mentions</string>
+    <string name="server_context_sheet_notifications_none">Nothing</string>
+    <string name="keepalive_notification_title">Stoat connected</string>
+    <string name="keepalive_notification_text">Keeping connection open for notifications.</string>
+    <string name="notification_channel_keepalive">Connection</string>
+    <string name="voice_action_view_fullscreen">Fullscreen</string>
+    <string name="voice_action_floating_window">Watch with chat</string>
+    <string name="voice_screen_share_ended">Screen share ended</string>
+    <string name="voice_quality">Quality</string>
+    <string name="voice_quality_low">Low</string>
+    <string name="voice_quality_medium">Medium</string>
+    <string name="voice_quality_high">High</string>
+    <string name="settings_appearance_colour_overrides_surface_bright">Surface Bright</string>
+    <string name="settings_appearance_colour_overrides_surface_dim">Surface Dim</string>
+    <string name="settings_appearance_colour_overrides_surface_container">Surface Container</string>
+    <string name="settings_appearance_colour_overrides_surface_container_high">Surface Container High</string>
+    <string name="settings_appearance_colour_overrides_surface_container_highest">Surface Container Highest</string>
+    <string name="settings_appearance_colour_overrides_surface_container_low">Surface Container Low</string>
+    <string name="settings_appearance_colour_overrides_surface_container_lowest">Surface Container Lowest</string>
+</resources>

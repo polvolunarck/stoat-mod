@@ -1,0 +1,392 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index e0d92def9958d95592fb290abeadddd1b9bb6d23..9df1a39dd5de5679c0fb68a9f7177bf5de0a3e47 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -63,7 +63,7 @@ android {
+     namespace = "chat.stoat"
+ 
+     defaultConfig {
+-        applicationId = "chat.revolt"
++        applicationId = "chat.revolt.mod"
+         minSdk = libs.versions.minSdk.get().toInt()
+         targetSdk = libs.versions.targetSdk.get().toInt()
+         versionCode = 2000001
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 2784001f9a2c5d6b6c50607b4f266e561665bd19..d742c31bc9f17325608725c60882a59d497b68c3 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -9,9 +9,11 @@
+     <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+     <uses-permission android:name="android.permission.CAMERA" />
++    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
++    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+ 
+     <!-- Up to Android 10, we need the following to take photos from the camera. -->
+     <uses-permission
+@@ -71,6 +73,23 @@
+             android:exported="false"
+             android:foregroundServiceType="phoneCall|microphone" />
+ 
++        <service
++            android:name=".services.RealtimeKeepAliveService"
++            android:exported="false"
++            android:foregroundServiceType="specialUse">
++            <property
++                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
++                android:value="Keeps the chat connection open to deliver messages" />
++        </service>
++
++        <receiver
++            android:name=".services.BootReceiver"
++            android:exported="false">
++            <intent-filter>
++                <action android:name="android.intent.action.BOOT_COMPLETED" />
++            </intent-filter>
++        </receiver>
++
+         <receiver
+             android:name=".c2dm.ReplyReceiver"
+             android:exported="false" />
+@@ -199,6 +218,13 @@
+             android:configChanges="orientation|screenSize"
+             android:theme="@style/Theme.Stoat" />
+ 
++        <activity
++            android:name=".activities.voice.ScreenShareActivity"
++            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|layoutDirection|density"
++            android:exported="false"
++            android:supportsPictureInPicture="true"
++            android:theme="@style/Theme.Stoat" />
++
+         <!-- Backport photo picker via Google Play Services -->
+         <service
+             android:name="com.google.android.gms.metadata.ModuleDependencies"
+diff --git a/app/src/main/java/chat/stoat/StoatApplication.kt b/app/src/main/java/chat/stoat/StoatApplication.kt
+index 37c025e2f510e8cf916b5f0fe7184b905b8ac2e8..66e528c0a0bcbb802689eeaefe346ba4b4270441 100644
+--- a/app/src/main/java/chat/stoat/StoatApplication.kt
++++ b/app/src/main/java/chat/stoat/StoatApplication.kt
+@@ -45,6 +45,7 @@ class StoatApplication : Application(), SingletonImageLoader.Factory {
+         }
+ 
+         RealtimeConnectionMonitor(this).start()
++        chat.stoat.mod.AppMod.install(this)
+ 
+         if (BuildConfig.DEBUG) {
+             // Enable strict mode primarily to catch non-API usage, although we detect all
+diff --git a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt b/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
+index 87b0b7bd93ab6fab954094fa82ed3a7dd1b166e1..05eb5f8e325f75e1b55f147ccf304943159ae61b 100644
+--- a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
++++ b/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
+@@ -106,6 +106,7 @@ import chat.stoat.shared.resources.voice_status_connected
+ import chat.stoat.shared.resources.voice_status_connecting
+ import chat.stoat.shared.resources.voice_status_disconnected
+ import chat.stoat.shared.resources.voice_status_reconnecting
++import chat.stoat.mod.ModScreenShareButtons
+ import chat.stoat.voice.VoiceAudioTarget
+ import chat.stoat.voice.VoiceCallManager
+ import co.touchlab.kermit.Logger
+@@ -294,6 +295,7 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
+                                     scaleType = ScaleType.FitInside,
+                                     modifier = Modifier.fillMaxSize()
+                                 )
++                                ModScreenShareButtons(trackRef, channelId)
+                                 Surface(
+                                     color = MaterialTheme.colorScheme.surfaceContainer.copy(
+                                         alpha = 0.85f
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 523b6ad3b0c69abf2701ae08fa61b84d79a2a2ec..60f5ee110457f3c38175ea7687a452f7ba9d9670 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1,4 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="app_name" translatable="false">Stoat</string>
++    <string name="app_name" translatable="false">Stoat Mod</string>
+ </resources>
+diff --git a/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt b/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt
+index 4964a16741c54bdd3eb79ff0ff5d97805be47137..559b95f8cfa844a3f003eede76b33489408f65d7 100644
+--- a/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt
++++ b/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt
+@@ -79,5 +79,13 @@ fun OverridableColourScheme.applyTo(colorScheme: ColorScheme): ColorScheme {
+     }
+     scrim?.let { newScheme = newScheme.copy(scrim = Color(it)) }
+ 
++    surfaceBright?.let { newScheme = newScheme.copy(surfaceBright = Color(it)) }
++    surfaceDim?.let { newScheme = newScheme.copy(surfaceDim = Color(it)) }
++    surfaceContainer?.let { newScheme = newScheme.copy(surfaceContainer = Color(it)) }
++    surfaceContainerHigh?.let { newScheme = newScheme.copy(surfaceContainerHigh = Color(it)) }
++    surfaceContainerHighest?.let { newScheme = newScheme.copy(surfaceContainerHighest = Color(it)) }
++    surfaceContainerLow?.let { newScheme = newScheme.copy(surfaceContainerLow = Color(it)) }
++    surfaceContainerLowest?.let { newScheme = newScheme.copy(surfaceContainerLowest = Color(it)) }
++
+     return newScheme
+ }
+diff --git a/core/model/src/commonMain/kotlin/chat/stoat/core/model/data/OverridableColourScheme.kt b/core/model/src/commonMain/kotlin/chat/stoat/core/model/data/OverridableColourScheme.kt
+index fdf71032d8f230b73e3f37a6d4ce4c462e3bec82..835567fa286ccc2fc23ae24439e8642a63a598c8 100644
+--- a/core/model/src/commonMain/kotlin/chat/stoat/core/model/data/OverridableColourScheme.kt
++++ b/core/model/src/commonMain/kotlin/chat/stoat/core/model/data/OverridableColourScheme.kt
+@@ -32,5 +32,12 @@ data class OverridableColourScheme(
+     val onErrorContainer: Int? = null,
+     val outline: Int? = null,
+     val outlineVariant: Int? = null,
+-    val scrim: Int? = null
++    val scrim: Int? = null,
++    val surfaceBright: Int? = null,
++    val surfaceDim: Int? = null,
++    val surfaceContainer: Int? = null,
++    val surfaceContainerHigh: Int? = null,
++    val surfaceContainerHighest: Int? = null,
++    val surfaceContainerLow: Int? = null,
++    val surfaceContainerLowest: Int? = null,
+ )
+\ No newline at end of file
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
+index 9de38f4ca340826c35d846d00018250f5f6688d7..4757715b17a52c0b790bc46436fc546ada1f9da0 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
+@@ -76,7 +76,7 @@ import chat.stoat.core.model.data.STOAT_FILES
+ import chat.stoat.core.model.schemas.AutumnResource
+ import chat.stoat.core.model.schemas.Message as MessageSchema
+ import chat.stoat.core.model.schemas.User
+-import chat.stoat.core.model.schemas.UserBadges
++
+ import chat.stoat.core.model.schemas.has as hasUserBadge
+ import chat.stoat.internals.text.Gigamoji
+ import chat.stoat.internals.text.GigamojiState
+@@ -218,9 +218,6 @@ fun Message(
+     val author = StoatAPI.userCache[message.author] ?: return CircularProgressIndicator()
+     val uriHandler = LocalUriHandler.current
+     val voiceMessageMetadata = remember(author.badges, message.content, message.attachments) {
+-        if (!author.badges.hasUserBadge(UserBadges.Developer)) {
+-            return@remember null
+-        }
+         val attachment = message.attachments?.singleOrNull()
+         parseVoiceMessageMetadata(message.content).takeIf {
+             attachment?.isValidVoiceMessageAttachment() == true
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt
+index 6f2847512ce3d8883ab725d436d7c4de1a53cc80..2ff0434d2f40d4fc38f8c694693110c0f5a7b458 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt
+@@ -103,7 +103,7 @@ import androidx.compose.ui.unit.IntSize
+ import androidx.compose.ui.unit.dp
+ import chat.stoat.internals.Platform
+ import chat.stoat.api.internals.elapsedRealtimeMillis
+-import chat.stoat.api.settings.Experiments
++
+ import chat.stoat.composables.generic.UserAvatar
+ import chat.stoat.composables.screens.chat.ChannelIcon
+ import chat.stoat.core.designsystem.components.RemoteImage
+@@ -948,8 +948,7 @@ fun MessageField(
+                     )
+ 
+                     AnimatedVisibility(
+-                        visible = Experiments.voiceMessages.isEnabled &&
+-                                onSendVoiceMessage != null &&
++                        visible = onSendVoiceMessage != null &&
+                                 canAttach &&
+                                 !editMode &&
+                                 valueIsBlank &&
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+index 36108a509de8d4960a0ebb28ae0828843d990671..33940f93886598971c8570b2eef804f994e51564 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+@@ -138,6 +138,7 @@ import chat.stoat.composables.screens.chat.ReplyManager
+ import chat.stoat.composables.screens.chat.TypingIndicator
+ import chat.stoat.composables.screens.chat.atoms.RegularMessage
+ import chat.stoat.composables.screens.chat.molecules.JoinVoiceChannelButton
++import chat.stoat.mod.Mod
+ import chat.stoat.composables.skeletons.MessageSkeleton
+ import chat.stoat.composables.skeletons.MessageSkeletonVariant
+ import chat.stoat.composables.voice.VoiceCallBanner
+@@ -781,9 +782,17 @@ fun ChannelScreen(
+     }
+     // </editor-fold>
+     // <editor-fold desc="Begin UI composition">
++    val isWatchingStream = Mod.ui.isWatchingStream(channelId)
++    DisposableEffect(channelId) {
++        Mod.activeChannelId = channelId
++        onDispose {
++            if (Mod.activeChannelId == channelId) Mod.activeChannelId = null
++        }
++    }
+     Scaffold(
+         contentWindowInsets = WindowInsets.zero,
+         topBar = {
++            if (!isWatchingStream) {
+             Column {
+                 AnimatedVisibility(LocalIsConnected.current) {
+                     Spacer(
+@@ -981,11 +990,10 @@ fun ChannelScreen(
+                             CircularProgressIndicator(modifier = Modifier.size(48.dp))
+                         }
+                     } else if (ageGateUnlocked) {
+-                        Box(
+-                            modifier = Modifier
+-                                .fillMaxSize()
+-                                .padding(pv)
+-                        ) {
++                        Mod.ui.StreamChatLayout(channelId, Modifier.fillMaxSize().padding(pv)) { chatModifier ->
++                            Box(
++                                modifier = chatModifier
++                            ) {
+                             Box(
+                                 modifier = Modifier.fillMaxSize(),
+                                 contentAlignment = Alignment.BottomCenter
+@@ -1282,7 +1290,8 @@ fun ChannelScreen(
+                                                 StoatAPI.voiceStateCache[channelId]
+                                                     ?.participants
+                                                     ?.isNotEmpty() == true
+-                                    if ((viewModel.channel?.channelType == ChannelType.VoiceChannel ||
++                                    if (!isWatchingStream &&
++                                        (viewModel.channel?.channelType == ChannelType.VoiceChannel ||
+                                                 viewModel.channel?.voice != null ||
+                                                 isDmLikeWithOngoingCall) &&
+                                         channelPermissions has PermissionBit.Connect
+@@ -1453,7 +1462,7 @@ fun ChannelScreen(
+ 
+                                                             val started =
+                                                                 viewModel.sendAttachmentMessage(
+-                                                                    content = recording.toMessageContent(),
++                                                                    content = "",
+                                                                     attachment = FileArgs(
+                                                                         file = file,
+                                                                         filename = filename,
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt
+index a503215964ac90f5af0c6d4e1c2fa1b07849fa39..298d7ef8ed599ea28b38aad795d73526b5bf628d 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt
+@@ -38,6 +38,7 @@ import chat.stoat.core.designsystem.icons.StoatIcons
+ import chat.stoat.core.designsystem.icons.painter
+ import chat.stoat.internals.extensions.rememberServerPermissions
+ import chat.stoat.internals.server.ServerSettingsOption
++import chat.stoat.mod.ServerNotificationLevelPicker
+ import chat.stoat.internals.server.availableServerSettingsOptions
+ import chat.stoat.navigation.Navigator
+ import chat.stoat.navigation.Route
+@@ -184,6 +185,8 @@ fun ServerSettingsHome(
+             return@SettingsPage
+         }
+ 
++        ServerNotificationLevelPicker(serverId)
++
+         val overviewOptions = options.filter {
+             it == ServerSettingsOption.Overview || it == ServerSettingsOption.Channels
+         }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt b/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt
+index 521795ef9c9df40af08f4989b89b7b86d5ed7560..219f8474e76fc164b247d919ef2a44d83bc22108 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt
+@@ -42,6 +42,7 @@ import chat.stoat.core.designsystem.icons.painter
+ import chat.stoat.internals.Platform
+ import chat.stoat.internals.extensions.rememberServerPermissions
+ import chat.stoat.internals.server.availableServerSettingsOptions
++import chat.stoat.mod.ServerNotificationLevelPicker
+ import chat.stoat.navigation.Route
+ import chat.stoat.platform.LocalToaster
+ import chat.stoat.platform.show
+@@ -227,6 +228,8 @@ fun ServerContextSheet(
+             }
+         )
+ 
++        ServerNotificationLevelPicker(serverId)
++
+         SheetButton(
+             leadingContent = {
+                 Icon(
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/ui/theme/OverridableColourScheme.kt b/shared/src/commonMain/kotlin/chat/stoat/ui/theme/OverridableColourScheme.kt
+index 5848ef599d1ed5465ea3349d9d912a1d9fd5927b..903e320185c61567871433257e89c2c89dde9b0b 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/ui/theme/OverridableColourScheme.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/ui/theme/OverridableColourScheme.kt
+@@ -30,6 +30,13 @@ import chat.stoat.shared.resources.settings_appearance_colour_overrides_scrim
+ import chat.stoat.shared.resources.settings_appearance_colour_overrides_secondary
+ import chat.stoat.shared.resources.settings_appearance_colour_overrides_secondary_container
+ import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_bright
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_container
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_container_high
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_container_highest
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_container_low
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_container_lowest
++import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_dim
+ import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_tint
+ import chat.stoat.shared.resources.settings_appearance_colour_overrides_surface_variant
+ import chat.stoat.shared.resources.settings_appearance_colour_overrides_tertiary
+@@ -79,6 +86,13 @@ fun OverridableColourScheme.applyFromKeyValueMap(map: Map<String, Int>): Overrid
+             "outline" -> newScheme = newScheme.copy(outline = (value))
+             "outlineVariant" -> newScheme = newScheme.copy(outlineVariant = (value))
+             "scrim" -> newScheme = newScheme.copy(scrim = (value))
++            "surfaceBright" -> newScheme = newScheme.copy(surfaceBright = value)
++            "surfaceDim" -> newScheme = newScheme.copy(surfaceDim = value)
++            "surfaceContainer" -> newScheme = newScheme.copy(surfaceContainer = value)
++            "surfaceContainerHigh" -> newScheme = newScheme.copy(surfaceContainerHigh = value)
++            "surfaceContainerHighest" -> newScheme = newScheme.copy(surfaceContainerHighest = value)
++            "surfaceContainerLow" -> newScheme = newScheme.copy(surfaceContainerLow = value)
++            "surfaceContainerLowest" -> newScheme = newScheme.copy(surfaceContainerLowest = value)
+         }
+     }
+ 
+@@ -116,6 +130,13 @@ fun OverridableColourScheme.getFieldByName(name: String): Int? {
+         "outline" -> outline
+         "outlineVariant" -> outlineVariant
+         "scrim" -> scrim
++        "surfaceBright" -> surfaceBright
++        "surfaceDim" -> surfaceDim
++        "surfaceContainer" -> surfaceContainer
++        "surfaceContainerHigh" -> surfaceContainerHigh
++        "surfaceContainerHighest" -> surfaceContainerHighest
++        "surfaceContainerLow" -> surfaceContainerLow
++        "surfaceContainerLowest" -> surfaceContainerLowest
+         else -> null
+     }
+ }
+@@ -150,7 +171,14 @@ val overridableColourSchemeFieldNames: List<String>
+         "onErrorContainer",
+         "outline",
+         "outlineVariant",
+-        "scrim"
++        "scrim",
++        "surfaceBright",
++        "surfaceDim",
++        "surfaceContainer",
++        "surfaceContainerHigh",
++        "surfaceContainerHighest",
++        "surfaceContainerLow",
++        "surfaceContainerLowest",
+     )
+ 
+ val overridableColourSchemeFieldNameToResource: Map<String, StringResource>
+@@ -183,7 +211,14 @@ val overridableColourSchemeFieldNameToResource: Map<String, StringResource>
+         "onErrorContainer" to Res.string.settings_appearance_colour_overrides_on_error_container,
+         "outline" to Res.string.settings_appearance_colour_overrides_outline,
+         "outlineVariant" to Res.string.settings_appearance_colour_overrides_outline_variant,
+-        "scrim" to Res.string.settings_appearance_colour_overrides_scrim
++        "scrim" to Res.string.settings_appearance_colour_overrides_scrim,
++        "surfaceBright" to Res.string.settings_appearance_colour_overrides_surface_bright,
++        "surfaceDim" to Res.string.settings_appearance_colour_overrides_surface_dim,
++        "surfaceContainer" to Res.string.settings_appearance_colour_overrides_surface_container,
++        "surfaceContainerHigh" to Res.string.settings_appearance_colour_overrides_surface_container_high,
++        "surfaceContainerHighest" to Res.string.settings_appearance_colour_overrides_surface_container_highest,
++        "surfaceContainerLow" to Res.string.settings_appearance_colour_overrides_surface_container_low,
++        "surfaceContainerLowest" to Res.string.settings_appearance_colour_overrides_surface_container_lowest,
+     )
+ 
+ 
+@@ -218,6 +253,13 @@ fun ColorScheme.getFieldByName(name: String): Int? {
+         "outline" -> outline.toArgb()
+         "outlineVariant" -> outlineVariant.toArgb()
+         "scrim" -> scrim.toArgb()
++        "surfaceBright" -> surfaceBright.toArgb()
++        "surfaceDim" -> surfaceDim.toArgb()
++        "surfaceContainer" -> surfaceContainer.toArgb()
++        "surfaceContainerHigh" -> surfaceContainerHigh.toArgb()
++        "surfaceContainerHighest" -> surfaceContainerHighest.toArgb()
++        "surfaceContainerLow" -> surfaceContainerLow.toArgb()
++        "surfaceContainerLowest" -> surfaceContainerLowest.toArgb()
+         else -> null
+     }
+ }
+\ No newline at end of file
