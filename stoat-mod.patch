@@ -1537,18 +1537,20 @@ index 6fed25da..8ce19d77 100644
          snapshotFlow { viewModel.showChangelogScreenForId }
              .distinctUntilChanged()
 diff --git a/app/src/main/java/chat/stoat/screens/chat/views/channel/ChannelScreen.kt b/app/src/main/java/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
-index d21c77f9..2f52c468 100644
+index d21c77f9..b17e76c7 100644
 --- a/app/src/main/java/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
 +++ b/app/src/main/java/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
-@@ -160,6 +160,7 @@ import chat.stoat.composables.screens.chat.atoms.RegularMessage
+@@ -160,7 +160,9 @@ import chat.stoat.composables.screens.chat.atoms.RegularMessage
  import chat.stoat.composables.screens.chat.molecules.JoinVoiceChannelButton
  import chat.stoat.composables.skeletons.MessageSkeleton
  import chat.stoat.composables.skeletons.MessageSkeletonVariant
 +import chat.stoat.composables.voice.StreamChatLayout
  import chat.stoat.composables.voice.VoiceCallBanner
++import chat.stoat.voice.VoiceCallManager
  import chat.stoat.core.designsystem.icons.StoatIcons
  import chat.stoat.core.designsystem.icons.painter
-@@ -806,9 +807,14 @@ fun ChannelScreen(
+ import chat.stoat.core.model.schemas.ChannelType
+@@ -806,9 +808,14 @@ fun ChannelScreen(
      }
      // </editor-fold>
      // <editor-fold desc="Begin UI composition">
@@ -1563,7 +1565,7 @@ index d21c77f9..2f52c468 100644
              Column {
                  AnimatedVisibility(LocalIsConnected.current) {
                      Spacer(
-@@ -976,6 +982,7 @@ fun ChannelScreen(
+@@ -976,6 +983,7 @@ fun ChannelScreen(
                  )
                  VoiceCallBanner()
              }
@@ -1571,7 +1573,7 @@ index d21c77f9..2f52c468 100644
          }
      ) { pv ->
          CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
-@@ -1005,11 +1012,13 @@ fun ChannelScreen(
+@@ -1005,11 +1013,13 @@ fun ChannelScreen(
                          CircularProgressIndicator(modifier = Modifier.size(48.dp))
                      }
                  } else if (ageGateUnlocked) {
@@ -1587,7 +1589,7 @@ index d21c77f9..2f52c468 100644
                          Box(
                              modifier = Modifier.fillMaxSize(),
                              contentAlignment = Alignment.BottomCenter
-@@ -1308,7 +1317,8 @@ fun ChannelScreen(
+@@ -1308,7 +1318,8 @@ fun ChannelScreen(
                                              StoatAPI.voiceStateCache[channelId]
                                                  ?.participants
                                                  ?.isNotEmpty() == true
@@ -1597,7 +1599,7 @@ index d21c77f9..2f52c468 100644
                                              viewModel.channel?.voice != null ||
                                              isDmLikeWithOngoingCall) &&
                                      channelPermissions has PermissionBit.Connect
-@@ -1480,7 +1490,7 @@ fun ChannelScreen(
+@@ -1480,7 +1491,7 @@ fun ChannelScreen(
                                                          }
  
                                                          val started = viewModel.sendAttachmentMessage(
@@ -1606,7 +1608,7 @@ index d21c77f9..2f52c468 100644
                                                              attachment = FileArgs(
                                                                  file = file,
                                                                  filename = filename,
-@@ -1899,6 +1909,7 @@ fun ChannelScreen(
+@@ -1899,6 +1910,7 @@ fun ChannelScreen(
                              }
                          }
                      }
