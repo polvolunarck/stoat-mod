@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 object AppMod {
     fun install(app: Application) {
         Mod.ui = AppModUi
+        // stoat-mod: garante serviço de notificações ativo quando há app/processo
+        runCatching { RealtimeKeepAliveService.start(app) }
         CoroutineScope(Dispatchers.IO).launch {
             StoatAPI.wsFrameChannel.filterIsInstance<ReadyFrame>().collect {
                 runCatching { RealtimeKeepAliveService.start(app) }
