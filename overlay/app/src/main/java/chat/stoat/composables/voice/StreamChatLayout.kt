@@ -44,6 +44,7 @@ import chat.stoat.activities.voice.ScreenShareActivity
 import chat.stoat.composables.chat.displayNameInChannel
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
+import chat.stoat.mod.ModVoiceState
 import chat.stoat.voice.VoiceCallManager
 import io.livekit.android.compose.local.RoomLocal
 import io.livekit.android.compose.state.rememberTracks
@@ -64,7 +65,7 @@ fun StreamChatLayout(
     chat: @Composable (Modifier) -> Unit,
 ) {
     val room = VoiceCallManager.room
-    val watchedUserId = chat.stoat.mod.ModVoiceState.watchingWithChatUserId
+    val watchedUserId = ModVoiceState.watchingWithChatUserId
     if (room == null || watchedUserId == null || VoiceCallManager.activeChannelId != channelId) {
         chat(modifier)
         return
@@ -168,7 +169,7 @@ private fun StreamPlayer(
                         tint = Color.White
                     )
                 }
-                IconButton(onClick = { chat.stoat.mod.ModVoiceState.watchingWithChatUserId = null }) {
+                IconButton(onClick = { ModVoiceState.watchingWithChatUserId = null }) {
                     Icon(
                         painter = StoatIcons.Dismiss.painter(),
                         contentDescription = null,
