@@ -23,6 +23,7 @@ object AppMod {
 }
 
 object AppModUi : ModUi {
+    @androidx.compose.runtime.Composable
     override fun isWatchingStream(channelId: String): Boolean {
         return VoiceCallManager.room != null &&
             ModVoiceState.watchingWithChatUserId != null &&

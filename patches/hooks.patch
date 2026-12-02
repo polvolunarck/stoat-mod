@@ -191,7 +191,7 @@ index 6f2847512ce3d8883ab725d436d7c4de1a53cc80..2ff0434d2f40d4fc38f8c694693110c0
                                  !editMode &&
                                  valueIsBlank &&
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
-index 36108a509de8d4960a0ebb28ae0828843d990671..a187924ba848d8326cf44a9cda7376ff4161c968 100644
+index 36108a509de8d4960a0ebb28ae0828843d990671..a2dce8b3d3c833b3bb65449d68b7b8abdc444a18 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
 @@ -138,6 +138,7 @@ import chat.stoat.composables.screens.chat.ReplyManager
@@ -263,6 +263,14 @@ index 36108a509de8d4960a0ebb28ae0828843d990671..a187924ba848d8326cf44a9cda7376ff
                                                                      attachment = FileArgs(
                                                                          file = file,
                                                                          filename = filename,
+@@ -1901,6 +1911,7 @@ fun ChannelScreen(
+                                     }
+                                 }
+                             }
++                            }
+                         }
+                     }
+                 }
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt
 index a503215964ac90f5af0c6d4e1c2fa1b07849fa39..298d7ef8ed599ea28b38aad795d73526b5bf628d 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt

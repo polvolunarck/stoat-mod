@@ -57,7 +57,7 @@ fun BoxScope.ModScreenShareButtons(
         modifier = Modifier.align(Alignment.TopStart).padding(4.dp)
     ) {
         Icon(
-            painter = StoatIcons.Watch.painter(),
+            painter = StoatIcons.Play.painter(),
             contentDescription = "Watch with chat"
         )
     }
