@@ -9,7 +9,7 @@ TARGET="$1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MOD_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-if [ ! -d "$TARGET/.git" ]; then
+if ! git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1; then
   echo "Error: $TARGET is not a git repo" >&2
   exit 1
 fi

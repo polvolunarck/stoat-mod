@@ -126,13 +126,30 @@ jobs:
         if: steps.apply.outputs.apply_failed == 'true' || steps.build.outcome == 'failure'
         run: |
           echo "Build/apply failed. See logs. (Plan B: manual refresh may be needed.)"
-          # For now just collect errors
+          mkdir -p logs
+          cp apply.log logs/ 2>/dev/null || true
+          cp source/build.log logs/ 2>/dev/null || true
           echo "--- apply.log tail ---"
           tail -80 apply.log 2>/dev/null || true
           if [ -f source/build.log ]; then
             echo "--- build.log errors ---"
-            grep -E '^e: |error:|Unresolved reference' source/build.log | head -60 || true
+            grep -E '^e: |error:|Unresolved reference' source/build.log | tee logs/errors.txt | head -80 || true
           fi
+
+      - name: Upload build logs (on failure)
+        if: steps.apply.outputs.apply_failed == 'true' || steps.build.outcome == 'failure' || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: logs/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Mark job as failed if build failed
+        if: steps.apply.outputs.apply_failed == 'true' || steps.build.outcome == 'failure'
+        run: |
+          echo "::error::Build failed - see the build-logs artifact"
+          exit 1
 
       - name: Sign APK
         if: steps.build.outcome == 'success'
