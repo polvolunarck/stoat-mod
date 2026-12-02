@@ -191,18 +191,26 @@ index 6f2847512ce3d8883ab725d436d7c4de1a53cc80..2ff0434d2f40d4fc38f8c694693110c0
                                  !editMode &&
                                  valueIsBlank &&
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/voice/VoiceParticipant.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/voice/VoiceParticipant.kt
-index 5ca377eb675a4da9f0273228793fda57fe51894b..ff1ec2665403e52ad854636e3510942490ddd006 100644
+index 5ca377eb675a4da9f0273228793fda57fe51894b..b00c8c98e4d7730a030b8ebd0bfa2a04e536f96e 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/composables/voice/VoiceParticipant.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/composables/voice/VoiceParticipant.kt
-@@ -2,6 +2,7 @@ package chat.stoat.composables.voice
+@@ -1,8 +1,15 @@
+ package chat.stoat.composables.voice
  
  import androidx.compose.animation.animateColorAsState
++import androidx.compose.animation.core.FastOutSlowInEasing
++import androidx.compose.animation.core.RepeatMode
  import androidx.compose.animation.core.animateDpAsState
++import androidx.compose.animation.core.animateFloat
 +import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.infiniteRepeatable
++import androidx.compose.animation.core.rememberInfiniteTransition
  import androidx.compose.animation.core.spring
++import androidx.compose.animation.core.tween
  import androidx.compose.foundation.border
  import androidx.compose.foundation.layout.Arrangement
-@@ -14,6 +15,9 @@ import androidx.compose.material3.Text
+ import androidx.compose.foundation.layout.Row
+@@ -14,7 +21,11 @@ import androidx.compose.material3.Text
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.getValue
  import androidx.compose.ui.Modifier
@@ -210,23 +218,39 @@ index 5ca377eb675a4da9f0273228793fda57fe51894b..ff1ec2665403e52ad854636e35109424
 +import androidx.compose.ui.geometry.minDimension
 +import androidx.compose.ui.graphics.Brush
  import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.drawscope.Stroke
  import androidx.compose.ui.unit.dp
  import chat.stoat.api.StoatAPI
-@@ -50,6 +54,13 @@ fun VoiceParticipant(
+ import chat.stoat.composables.chat.displayNameInChannel
+@@ -50,6 +61,27 @@ fun VoiceParticipant(
          animationSpec = spring()
      )
  
-+    // stoat-mod: aura azul quando o microfone está ligado
++    // stoat-mod: aura estilo Discord quando o microfone está ligado
 +    val micAura by animateFloatAsState(
 +        targetValue = if (state.isPublishing) 1f else 0f,
 +        animationSpec = spring()
 +    )
++    val speakingAura by animateFloatAsState(
++        targetValue = if (speaking) 1f else 0f,
++        animationSpec = spring()
++    )
 +    val auraColour = MaterialTheme.colorScheme.primary
++    val auraPulse = rememberInfiniteTransition(label = "voice_aura")
++    val auraPulseAlpha by auraPulse.animateFloat(
++        initialValue = 0.85f,
++        targetValue = 1f,
++        animationSpec = infiniteRepeatable(
++            animation = tween(900, easing = FastOutSlowInEasing),
++            repeatMode = RepeatMode.Reverse
++        ),
++        label = "voice_aura_pulse"
++    )
 +
      val user = StoatAPI.userCache[state.id]
      ListItem(
          modifier = modifier,
-@@ -78,11 +89,32 @@ fun VoiceParticipant(
+@@ -78,11 +110,42 @@ fun VoiceParticipant(
                  userId = state.id,
                  allowAnimation = speaking,
                  avatar = user?.avatar,
@@ -235,24 +259,34 @@ index 5ca377eb675a4da9f0273228793fda57fe51894b..ff1ec2665403e52ad854636e35109424
 -                    speakingBorderColour,
 -                    CircleShape
 -                )
++                shape = CircleShape,
 +                modifier = Modifier
-+                    // stoat-mod: halo azul em volta do avatar enquanto o mic está ligado
++                    // stoat-mod: anel + brilho estilo Discord enquanto o mic está ligado
 +                    .drawBehind {
 +                        if (micAura > 0.01f) {
-+                            val base = size.minDimension / 2f
-+                            val outer = base + 12.dp.toPx()
++                            val radius = size.minDimension / 2f
++                            val ringWidth = 2.dp.toPx()
++                            val intensity = micAura * (0.6f + 0.4f * speakingAura)
++                            val pulse = if (speaking) auraPulseAlpha else 1f
++                            val glowRadius = radius + 10.dp.toPx() * intensity
 +                            drawCircle(
 +                                brush = Brush.radialGradient(
-+                                    colors = listOf(
-+                                        Color.Transparent,
-+                                        auraColour.copy(alpha = 0.55f * micAura),
-+                                        Color.Transparent,
++                                    colorStops = *arrayOf(
++                                        0.60f to Color.Transparent,
++                                        0.80f to auraColour.copy(alpha = 0.55f * intensity * pulse),
++                                        1.00f to Color.Transparent,
 +                                    ),
 +                                    center = center,
-+                                    radius = outer,
++                                    radius = glowRadius,
 +                                ),
-+                                radius = outer,
++                                radius = glowRadius,
 +                                center = center,
++                            )
++                            drawCircle(
++                                color = auraColour.copy(alpha = 0.75f * intensity * pulse),
++                                radius = radius + ringWidth,
++                                center = center,
++                                style = Stroke(width = ringWidth),
 +                            )
 +                        }
 +                    }
