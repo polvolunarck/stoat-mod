@@ -191,7 +191,7 @@ index 6f2847512ce3d8883ab725d436d7c4de1a53cc80..2ff0434d2f40d4fc38f8c694693110c0
                                  !editMode &&
                                  valueIsBlank &&
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
-index 36108a509de8d4960a0ebb28ae0828843d990671..33940f93886598971c8570b2eef804f994e51564 100644
+index 36108a509de8d4960a0ebb28ae0828843d990671..a187924ba848d8326cf44a9cda7376ff4161c968 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
 @@ -138,6 +138,7 @@ import chat.stoat.composables.screens.chat.ReplyManager
@@ -220,7 +220,15 @@ index 36108a509de8d4960a0ebb28ae0828843d990671..33940f93886598971c8570b2eef804f9
              Column {
                  AnimatedVisibility(LocalIsConnected.current) {
                      Spacer(
-@@ -981,11 +990,10 @@ fun ChannelScreen(
+@@ -953,6 +962,7 @@ fun ChannelScreen(
+                 VoiceCallBanner()
+             }
+         }
++        }
+     ) { pv ->
+         CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
+             if (viewModel.showGeoGate) {
+@@ -981,11 +991,10 @@ fun ChannelScreen(
                              CircularProgressIndicator(modifier = Modifier.size(48.dp))
                          }
                      } else if (ageGateUnlocked) {
@@ -236,7 +244,7 @@ index 36108a509de8d4960a0ebb28ae0828843d990671..33940f93886598971c8570b2eef804f9
                              Box(
                                  modifier = Modifier.fillMaxSize(),
                                  contentAlignment = Alignment.BottomCenter
-@@ -1282,7 +1290,8 @@ fun ChannelScreen(
+@@ -1282,7 +1291,8 @@ fun ChannelScreen(
                                                  StoatAPI.voiceStateCache[channelId]
                                                      ?.participants
                                                      ?.isNotEmpty() == true
@@ -246,7 +254,7 @@ index 36108a509de8d4960a0ebb28ae0828843d990671..33940f93886598971c8570b2eef804f9
                                                  viewModel.channel?.voice != null ||
                                                  isDmLikeWithOngoingCall) &&
                                          channelPermissions has PermissionBit.Connect
-@@ -1453,7 +1462,7 @@ fun ChannelScreen(
+@@ -1453,7 +1463,7 @@ fun ChannelScreen(
  
                                                              val started =
                                                                  viewModel.sendAttachmentMessage(
