@@ -1,0 +1,2 @@
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/app/src/main/java/chat/stoat/composables/voice/StreamChatLayout.kt:67:30 Unresolved reference 'stoat'.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/app/src/main/java/chat/stoat/composables/voice/StreamChatLayout.kt:67:40 Unresolved reference 'ModVoiceState'.

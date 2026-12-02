@@ -1,0 +1,280 @@
+
+Welcome to Gradle 9.6.1!
+
+Here are the highlights of this release:
+ - Improved Configuration Cache hit rates
+ - Additional CLI rendering options
+ - Important project hierarchy lookup deprecations
+
+For more details see https://docs.gradle.org/9.6.1/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.6.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Configuration 'releaseCompileClasspath' was resolved during configuration time.
+This is a build performance and scalability issue.
+See https://github.com/gradle/gradle/issues/2298
+Run with --info for a stacktrace.
+Configuration 'releaseRuntimeClasspath' was resolved during configuration time.
+This is a build performance and scalability issue.
+See https://github.com/gradle/gradle/issues/2298
+Run with --info for a stacktrace.
+> Task :core:model:kmpPartiallyResolvedDependenciesChecker
+> Task :core:model:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:model:jvmProcessResources NO-SOURCE
+> Task :core:model:processJvmMainResources SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:mergeReleaseJniLibFolders
+> Task :shared:androidPreBuild UP-TO-DATE
+> Task :shared:preAndroidMainBuild UP-TO-DATE
+> Task :shared:mergeAndroidMainJniLibFolders
+> Task :shared:mergeAndroidMainNativeLibs NO-SOURCE
+> Task :shared:copyAndroidMainJniLibsProjectOnly
+> Task :core:api:androidPreBuild UP-TO-DATE
+> Task :core:api:preAndroidMainBuild UP-TO-DATE
+> Task :core:api:mergeAndroidMainJniLibFolders
+> Task :core:api:mergeAndroidMainNativeLibs NO-SOURCE
+> Task :core:api:copyAndroidMainJniLibsProjectOnly
+> Task :core:designsystem:androidPreBuild UP-TO-DATE
+> Task :core:designsystem:preAndroidMainBuild UP-TO-DATE
+> Task :core:designsystem:mergeAndroidMainJniLibFolders
+> Task :core:designsystem:mergeAndroidMainNativeLibs NO-SOURCE
+> Task :core:designsystem:copyAndroidMainJniLibsProjectOnly
+> Task :shared:prepareAndroidMainArtProfile
+> Task :core:api:prepareAndroidMainArtProfile
+> Task :core:designsystem:prepareAndroidMainArtProfile
+> Task :app:mergeReleaseArtProfile
+> Task :app:expandReleaseL8ArtProfileWildcards
+> Task :shared:kmpPartiallyResolvedDependenciesChecker
+> Task :shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :shared:convertXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :shared:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :shared:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
+> Task :shared:generateResourceAccessorsForAndroidMain NO-SOURCE
+> Task :shared:convertXmlValueResourcesForCommonMain
+> Task :shared:copyNonXmlValueResourcesForCommonMain
+> Task :shared:prepareComposeResourcesTaskForCommonMain
+> Task :shared:generateResourceAccessorsForCommonMain
+> Task :shared:generateActualResourceCollectorsForAndroidMain
+> Task :shared:generateAndroidMainEmptyResourceFiles
+> Task :shared:copyAndroidMainComposeResourcesToAndroidAssets
+> Task :shared:packageAndroidMainResources
+> Task :shared:parseAndroidMainLocalResources
+> Task :shared:generateAndroidMainRFile
+> Task :shared:generateComposeResClass
+> Task :shared:generateExpectResourceCollectorsForCommonMain
+> Task :core:api:kmpPartiallyResolvedDependenciesChecker
+> Task :core:api:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:api:generateCommonMainDatabaseInterface
+> Task :core:designsystem:kmpPartiallyResolvedDependenciesChecker
+> Task :core:designsystem:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:designsystem:convertXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :core:designsystem:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :core:designsystem:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
+> Task :core:designsystem:generateResourceAccessorsForAndroidMain NO-SOURCE
+> Task :core:designsystem:prepareComposeResourceSources
+> Task :core:designsystem:convertXmlValueResourcesForCommonMain NO-SOURCE
+> Task :core:designsystem:copyNonXmlValueResourcesForCommonMain
+> Task :core:designsystem:prepareComposeResourcesTaskForCommonMain
+> Task :core:designsystem:generateResourceAccessorsForCommonMain
+> Task :core:designsystem:generateActualResourceCollectorsForAndroidMain
+> Task :core:designsystem:generateAndroidMainEmptyResourceFiles
+> Task :core:designsystem:copyAndroidMainComposeResourcesToAndroidAssets
+> Task :core:designsystem:packageAndroidMainResources
+> Task :core:designsystem:parseAndroidMainLocalResources
+> Task :core:designsystem:generateAndroidMainRFile
+> Task :core:designsystem:generateComposeResClass
+> Task :core:designsystem:generateExpectResourceCollectorsForCommonMain
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:dataBindingMergeDependencyArtifactsRelease
+> Task :app:generateReleaseResValues
+> Task :app:generateReleaseResources
+> Task :app:generateReleaseStoatLocaleConfig
+> Task :app:prepareLibraryDefinitionsRelease
+> Task :app:processReleaseGoogleServices
+> Task :core:api:generateAndroidMainEmptyResourceFiles
+> Task :core:model:compileKotlinJvm
+> Task :core:model:compileJvmMainJava NO-SOURCE
+> Task :core:model:jvmMainClasses
+> Task :core:model:jvmJar
+> Task :app:mergeReleaseNativeLibs
+> Task :app:mergeReleaseResources
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libbarhopper_v3.so, libdatastore_shared_counter.so, libimage_processing_util_jni.so, liblkjingle_peerconnection_so.so, libnoise.so, libratex_ffi.so, libsentry-android.so, libsentry.so, libsurface_util_jni.so. Run with --info option to learn more.
+
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+
+> Task :core:designsystem:compileAndroidMain
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/core/designsystem/src/androidMain/kotlin/chat/stoat/core/designsystem/theme/Platform.android.kt:48:20 'var statusBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/components/FormTextField.kt:10:8 'class PasswordVisualTransformation : VisualTransformation' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to BasicSecureTextField and other SecureTextField composables for password inputs.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/components/FormTextField.kt:11:8 'fun interface VisualTransformation : Any' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to OutputTransformation.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/components/FormTextField.kt:33:67 'constructor(mask: Char = ...): PasswordVisualTransformation' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to BasicSecureTextField and other SecureTextField composables for password inputs.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/components/FormTextField.kt:33:103 'fun interface VisualTransformation : Any' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to OutputTransformation.
+
+> Task :core:designsystem:bundleAndroidMainClassesToCompileJar
+> Task :core:designsystem:mergeAndroidMainGeneratedProguardFiles
+> Task :core:designsystem:exportAndroidMainConsumerProguardFiles
+> Task :core:designsystem:bundleAndroidMainClassesToRuntimeJar
+> Task :app:packageReleaseResources
+> Task :app:processReleaseNavigationResources
+> Task :app:parseReleaseLocalResources
+> Task :app:dataBindingGenBaseClassesRelease
+> Task :app:generateReleaseBuildConfig
+> Task :app:generateReleaseRFile
+> Task :app:javaPreCompileRelease
+> Task :shared:writeAndroidMainAarMetadata
+> Task :core:api:writeAndroidMainAarMetadata
+> Task :core:designsystem:writeAndroidMainAarMetadata
+> Task :app:checkReleaseAarMetadata
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:compileReleaseNavigationResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :shared:processAndroidMainManifest
+> Task :core:api:processAndroidMainManifest
+> Task :core:designsystem:processAndroidMainManifest
+> Task :app:processReleaseMainManifest
+> Task :app:releaseSentryGenerateIntegrationListTask
+> Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
+> Task :shared:mapAndroidMainSourceSetPaths
+> Task :shared:compileAndroidMainLibraryResources
+> Task :core:designsystem:mapAndroidMainSourceSetPaths
+> Task :core:designsystem:compileAndroidMainLibraryResources
+> Task :app:processReleaseResources
+> Task :app:extractProguardFiles
+> Task :core:designsystem:compressAndroidMainJavaRes
+> Task :app:mergeReleaseStartupProfile
+> Task :app:collectExternalReleaseDependenciesForSentry
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :shared:generateAndroidMainAssets UP-TO-DATE
+> Task :shared:mergeAndroidMainAssets
+> Task :core:designsystem:generateAndroidMainAssets UP-TO-DATE
+> Task :core:designsystem:mergeAndroidMainAssets
+> Task :app:mergeReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :shared:extractProguardFiles
+> Task :core:api:extractProguardFiles
+> Task :core:model:generateJvmMainLintModel
+> Task :core:api:prepareLintJarForPublish
+> Task :core:designsystem:createFullJarAndroidMain
+> Task :core:designsystem:extractProguardFiles
+> Task :core:designsystem:generateAndroidMainLintModel
+> Task :core:designsystem:prepareLintJarForPublish
+> Task :shared:prepareLintJarForPublish
+> Task :shared:checkAndroidMainAarMetadata
+> Task :core:api:checkAndroidMainAarMetadata
+> Task :core:api:extractAndroidMainAnnotations
+> Task :core:designsystem:checkAndroidMainAarMetadata
+> Task :core:designsystem:extractAndroidMainAnnotations
+> Task :core:designsystem:mergeAndroidMainJavaResource
+> Task :core:designsystem:syncAndroidMainLibJars
+> Task :core:designsystem:bundleAndroidMainLocalLintAar
+> Task :core:api:writeAndroidMainLintModelMetadata
+> Task :core:designsystem:writeAndroidMainLintModelMetadata
+> Task :core:model:writeJvmLintModelMetadata
+> Task :shared:writeAndroidMainLintModelMetadata
+
+> Task :core:api:compileAndroidMain
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:366:38 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Message'.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:366:62 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Message'.
+
+> Task :core:api:bundleAndroidMainClassesToCompileJar
+> Task :core:designsystem:lintVitalAnalyzeAndroidMain
+> Task :core:api:mergeAndroidMainGeneratedProguardFiles
+> Task :core:api:exportAndroidMainConsumerProguardFiles
+> Task :core:api:bundleAndroidMainClassesToRuntimeJar
+> Task :core:api:compressAndroidMainJavaRes
+> Task :core:api:createFullJarAndroidMain
+> Task :core:api:generateAndroidMainLintModel
+> Task :shared:extractAndroidMainAnnotations
+> Task :core:api:mergeAndroidMainJavaResource
+> Task :core:api:syncAndroidMainLibJars
+> Task :core:api:bundleAndroidMainLocalLintAar
+> Task :shared:compileAndroidMain
+> Task :core:api:lintVitalAnalyzeAndroidMain
+> Task :core:model:lintVitalAnalyzeJvmMain
+> Task :core:api:generateAndroidMainLintVitalModel
+> Task :core:designsystem:generateAndroidMainLintVitalModel
+> Task :core:model:generateLintVitalJvmMainLintModel
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+
+> Task :shared:compileAndroidMain
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/androidMain/kotlin/chat/stoat/internals/Platform.android.kt:5:1 'expect'/'actual' classes (including interfaces, objects, annotations, enums, and 'actual' typealiases) are in Beta. Consider using the '-Xexpect-actual-classes' flag to suppress this warning. Also see: https://youtrack.jetbrains.com/issue/KT-61573
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/composables/emoji/EmojiPicker.kt:266:13 'fun BasicTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., readOnly: Boolean = ..., textStyle: TextStyle = ..., keyboardOptions: KeyboardOptions = ..., keyboardActions: KeyboardActions = ..., singleLine: Boolean = ..., maxLines: Int = ..., minLines: Int = ..., visualTransformation: VisualTransformation = ..., onTextLayout: (TextLayoutResult) -> Unit = ..., interactionSource: MutableInteractionSource? = ..., cursorBrush: Brush = ..., decorationBox: ComposableFunction1<ComposableFunction0<Unit>, Unit> = ...): Unit' is deprecated. Use the BasicTextField(state: TextFieldState, ...) overload instead. To migrate: create a TextFieldState via rememberTextFieldState(initialText) in composition or TextFieldState(initialText) in a state holder; read text from state.text and update it programmatically via state.edit { ... } or state.setTextAndPlaceCursorAtEnd(text); observe text changes for side effects via snapshotFlow { state.text }.collect { ... }; and replace onValueChange input filtering with InputTransformation, visualTransformation with OutputTransformation (or BasicSecureTextField for passwords), singleLine/maxLines/minLines with TextFieldLineLimits, decorationBox with TextFieldDecorator, and keyboardActions with KeyboardActionHandler. See https://developer.android.com/develop/ui/compose/text/migrate-state-based for full migration guidance.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/composables/mfa/RecoveryCodesDialog.kt:37:28 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/AttachmentManager.kt:126:52 'fun copy(containerColor: Color = ..., headlineColor: Color = ..., leadingIconColor: Color = ..., overlineColor: Color = ..., supportingTextColor: Color = ..., trailingIconColor: Color = ..., disabledHeadlineColor: Color = ..., disabledLeadingIconColor: Color = ..., disabledTrailingIconColor: Color = ...): ListItemColors' is deprecated. Use overload with parameters for selected and dragged colors.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/internals/Platform.kt:3:1 'expect'/'actual' classes (including interfaces, objects, annotations, enums, and 'actual' typealiases) are in Beta. Consider using the '-Xexpect-actual-classes' flag to suppress this warning. Also see: https://youtrack.jetbrains.com/issue/KT-61573
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/screens/chat/dialogs/InviteDialog.kt:96:28 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/FriendsScreen.kt:286:63 Redundant call of conversion method.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreenAgeGate.kt:67:40 'val current: Locale' is deprecated. This method of accessing locale isn't backed by snapshot state, meaning
+                that updates to the locale won't notify any readers of this API. To correctly
+                read and observe the current locale for situations where it may change, you
+                should read from the composition local LocalLocale.
+                If you are in a composable function, call LocalLocale.current instead.
+                If you are not in a composable function, pass through the locale down to this usage
+                from an observable source, and ensure that the usage is invalidated correctly if
+                the locale changes.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreenViewModel.kt:1263:17 'when' is exhaustive so 'else' is redundant here.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreenViewModel.kt:1346:21 'when' is exhaustive so 'else' is redundant here.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/screens/settings/LanguagePickerSettingsScreen.kt:82:34 Unnecessary safe call on a non-null receiver of type 'Navigator'.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/screens/settings/MfaSettingsScreen.kt:472:28 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/sheets/ChannelContextSheet.kt:58:28 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/sheets/EmoteInfoSheet.kt:55:28 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/sheets/LinkInfoSheet.kt:40:28 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/sheets/MemberContextSheet.kt:41:28 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/sheets/MemberContextSheet.kt:118:28 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/sheets/MessageContextSheet.kt:112:28 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/sheets/ReactionInfoSheet.kt:88:22 Unnecessary safe call on a non-null receiver of type 'List<String>'.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt:94:28 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerIdentityOptionsSheet.kt:97:52 'fun copy(containerColor: Color = ..., headlineColor: Color = ..., leadingIconColor: Color = ..., overlineColor: Color = ..., supportingTextColor: Color = ..., trailingIconColor: Color = ..., disabledHeadlineColor: Color = ..., disabledLeadingIconColor: Color = ..., disabledTrailingIconColor: Color = ...): ListItemColors' is deprecated. Use overload with parameters for selected and dragged colors.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerIdentityOptionsSheet.kt:119:52 'fun copy(containerColor: Color = ..., headlineColor: Color = ..., leadingIconColor: Color = ..., overlineColor: Color = ..., supportingTextColor: Color = ..., trailingIconColor: Color = ..., disabledHeadlineColor: Color = ..., disabledLeadingIconColor: Color = ..., disabledTrailingIconColor: Color = ...): ListItemColors' is deprecated. Use overload with parameters for selected and dragged colors.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/shared/src/commonMain/kotlin/chat/stoat/sheets/UserInfoSheet.kt:363:41 Unnecessary safe call on a non-null receiver of type 'String'.
+
+> Task :shared:mergeAndroidMainGeneratedProguardFiles
+> Task :shared:exportAndroidMainConsumerProguardFiles
+> Task :shared:bundleAndroidMainClassesToRuntimeJar
+> Task :shared:bundleAndroidMainClassesToCompileJar
+> Task :shared:compressAndroidMainJavaRes
+> Task :shared:createFullJarAndroidMain
+> Task :shared:generateAndroidMainLintModel
+> Task :shared:mergeAndroidMainJavaResource
+> Task :shared:syncAndroidMainLibJars
+> Task :shared:bundleAndroidMainLocalLintAar
+> Task :app:kspReleaseKotlin
+
+> Task :app:compileReleaseKotlin
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/app/src/main/java/chat/stoat/composables/voice/StreamChatLayout.kt:67:30 Unresolved reference 'stoat'.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/app/src/main/java/chat/stoat/composables/voice/StreamChatLayout.kt:67:40 Unresolved reference 'ModVoiceState'.
+
+> Task :app:compileReleaseKotlin FAILED
+> Task :shared:lintVitalAnalyzeAndroidMain
+
+[Incubating] Problems report is available at: file:///home/runner/work/stoat-mod/stoat-mod/source/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileReleaseKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.6.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 3m 23s
+152 actionable tasks: 152 executed
