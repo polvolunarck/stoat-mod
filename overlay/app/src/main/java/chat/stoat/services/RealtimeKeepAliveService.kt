@@ -84,7 +84,7 @@ class RealtimeKeepAliveService : Service() {
                 val channel = NotificationChannel(CHANNEL_ID, getStringSync(Res.string.notification_channel_keepalive), NotificationManager.IMPORTANCE_MIN).apply {
                     description = getStringSync(Res.string.keepalive_notification_text)
                     setShowBadge(false)
-                    enableSound(false)
+                    setSound(null, null)
                 }
                 nm.createNotificationChannel(channel)
             }

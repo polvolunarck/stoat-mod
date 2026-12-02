@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -172,7 +170,7 @@ private fun StreamPlayer(
                 }
                 IconButton(onClick = { chat.stoat.mod.ModVoiceState.watchingWithChatUserId = null }) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        painter = StoatIcons.Dismiss.painter(),
                         contentDescription = null,
                         tint = Color.White
                     )

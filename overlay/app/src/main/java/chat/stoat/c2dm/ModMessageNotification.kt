@@ -136,12 +136,12 @@ internal fun postMessageNotification(
     ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
 
     val remoteInput = RemoteInput.Builder("content")
-        .setLabel(context.getStringBlocking(Res.string.message_context_sheet_actions_reply))
+        .setLabel(getStringBlocking(Res.string.message_context_sheet_actions_reply))
         .build()
     val replyIntent = Intent(context, ReplyReceiver::class.java).apply { putExtra("channelId", channelId) }
     val replyAction = NotificationCompat.Action.Builder(
         R.drawable.ic_reply_24dp,
-        context.getStringBlocking(Res.string.message_context_sheet_actions_reply),
+        getStringBlocking(Res.string.message_context_sheet_actions_reply),
         PendingIntent.getBroadcast(context, channelId.hashCode(), replyIntent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     ).addRemoteInput(remoteInput).build()
 
@@ -151,7 +151,7 @@ internal fun postMessageNotification(
     }
     val markAsReadAction = NotificationCompat.Action.Builder(
         R.drawable.ic_mark_chat_read_24dp,
-        context.getStringBlocking(Res.string.channel_context_sheet_actions_mark_read),
+        getStringBlocking(Res.string.channel_context_sheet_actions_mark_read),
         PendingIntent.getBroadcast(context, channelId.hashCode() xor 1, markAsReadIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     ).build()
 
