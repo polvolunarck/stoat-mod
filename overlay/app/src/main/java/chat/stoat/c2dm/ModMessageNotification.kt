@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
+import android.util.LruCache
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -46,7 +47,12 @@ private val MOD_LETTER_ICON_COLORS = intArrayOf(
     0xFF283593.toInt(),
 )
 
-private fun modLetterBitmap(name: String, sizePx: Int = 256): Bitmap {
+// stoat-mod: cache LRU de 50 bitmaps (avatar/ícone) para não decodificar a cada mensagem
+private val MOD_NOTIFICATION_BITMAP_CACHE = object : LruCache<String, Bitmap>(50) {
+    override fun sizeOf(key: String, value: Bitmap): Int = 1
+}
+
+private fun modLetterBitmap(name: String, sizePx: Int = 128): Bitmap {
     val letter = name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     val color = MOD_LETTER_ICON_COLORS[abs(name.hashCode()) % MOD_LETTER_ICON_COLORS.size]
     val bitmap = createBitmap(sizePx, sizePx)
@@ -77,7 +83,15 @@ internal fun postMessageNotification(
     val messageTimestamp = ULID.asTimestamp(messageId)
 
     fun loadBitmap(url: String): Bitmap =
-        Glide.with(context).asBitmap().load(url).circleCrop().submit().get()
+        MOD_NOTIFICATION_BITMAP_CACHE.get(url)
+            ?: Glide.with(context).asBitmap().load(url)
+                // stoat-mod: decodifica no máximo 128 px e guarda no cache LRU
+                .override(128, 128).circleCrop().submit().get()
+                .also { MOD_NOTIFICATION_BITMAP_CACHE.put(url, it) }
+
+    fun letterBitmap(name: String): Bitmap =
+        MOD_NOTIFICATION_BITMAP_CACHE.get("letter:$name")
+            ?: modLetterBitmap(name).also { MOD_NOTIFICATION_BITMAP_CACHE.put("letter:$name", it) }
 
     fun formatChannelName(type: String, name: String?, serverId: String?): String {
         val serverPrefix = serverId?.let { sid ->
@@ -96,18 +110,18 @@ internal fun postMessageNotification(
         formatChannelName(it.channelType, it.name, it.server)
     } ?: authorName
 
-    val authorBitmap = image?.let { runCatching { loadBitmap(it) }.getOrNull() } ?: modLetterBitmap(authorName)
+    val authorBitmap = image?.let { runCatching { loadBitmap(it) }.getOrNull() } ?: letterBitmap(authorName)
     val conversationBitmap: Bitmap = when (dbChannel?.channelType) {
         "TextChannel", "VoiceChannel" -> {
             val serverId = dbChannel.server
             val iconUrl = serverId?.let { sid ->
                 db.serverQueries.findById(sid).executeAsOneOrNull()?.iconId?.let { id -> "$STOAT_FILES/icons/$id" }
             }
-            iconUrl?.let { runCatching { loadBitmap(it) }.getOrNull() } ?: modLetterBitmap(dbChannel.server ?: channelName)
+            iconUrl?.let { runCatching { loadBitmap(it) }.getOrNull() } ?: letterBitmap(dbChannel.server ?: channelName)
         }
         "Group" -> {
             val iconUrl = dbChannel.iconId?.let { "$STOAT_FILES/icons/$it" }
-            iconUrl?.let { runCatching { loadBitmap(it) }.getOrNull() } ?: modLetterBitmap(dbChannel.name ?: channelName)
+            iconUrl?.let { runCatching { loadBitmap(it) }.getOrNull() } ?: letterBitmap(dbChannel.name ?: channelName)
         }
         else -> authorBitmap
     }

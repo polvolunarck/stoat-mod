@@ -65,6 +65,26 @@ index 2784001f9a2c5d6b6c50607b4f266e561665bd19..d742c31bc9f17325608725c60882a59d
          <!-- Backport photo picker via Google Play Services -->
          <service
              android:name="com.google.android.gms.metadata.ModuleDependencies"
+diff --git a/app/src/main/java/chat/stoat/AppAPIHost.kt b/app/src/main/java/chat/stoat/AppAPIHost.kt
+index fd189f13504ec04bc56d9a1ffcccf8e428ee2755..e81a8c204e863264ce9a60c909852a457f39dd8e 100644
+--- a/app/src/main/java/chat/stoat/AppAPIHost.kt
++++ b/app/src/main/java/chat/stoat/AppAPIHost.kt
+@@ -14,6 +14,7 @@ import chat.stoat.core.model.settings.Theme
+ import chat.stoat.core.model.settings.UserInterfaceFont
+ import chat.stoat.persistence.KVStorage
+ import chat.stoat.persistence.SqlStorage
++import chat.stoat.platform.AndroidNetworkStatus
+ import com.chuckerteam.chucker.api.ChuckerCollector
+ import com.chuckerteam.chucker.api.ChuckerInterceptor
+ import com.chuckerteam.chucker.api.RetentionManager
+@@ -70,4 +71,7 @@ private class AppAPIPlatform(private val app: StoatApplication) : StoatAPIPlatfo
+     override fun onRealtimeHydrated() {
+         ChannelRegistrator(app).register()
+     }
++
++    // stoat-mod: usado pelo backoff do websocket
++    override fun isOnline(): Boolean = AndroidNetworkStatus(app).isOnline()
+ }
 diff --git a/app/src/main/java/chat/stoat/StoatApplication.kt b/app/src/main/java/chat/stoat/StoatApplication.kt
 index 37c025e2f510e8cf916b5f0fe7184b905b8ac2e8..66e528c0a0bcbb802689eeaefe346ba4b4270441 100644
 --- a/app/src/main/java/chat/stoat/StoatApplication.kt
@@ -107,6 +127,54 @@ index 523b6ad3b0c69abf2701ae08fa61b84d79a2a2ec..60f5ee110457f3c38175ea7687a452f7
 -    <string name="app_name" translatable="false">Stoat</string>
 +    <string name="app_name" translatable="false">Stoat Mod</string>
  </resources>
+diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt
+index e6f1a42471bf568282fcc08aa7aadaf338cea523..a7f63d56da0e907e5f3202f39312c3cdc3f4b7a2 100644
+--- a/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt
++++ b/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt
+@@ -63,6 +63,7 @@ import kotlinx.serialization.json.Json
+ import kotlin.concurrent.atomics.AtomicReference
+ import kotlin.concurrent.atomics.ExperimentalAtomicApi
+ import kotlin.time.Duration
++import kotlin.time.Duration.Companion.milliseconds
+ import kotlin.time.Duration.Companion.seconds
+ import chat.stoat.core.model.schemas.Channel as ChannelSchema
+ 
+@@ -127,7 +128,8 @@ object StoatAPI {
+     private const val WS_EVENT_BUFFER_CAPACITY =
+         128 // arbitrary -- should be adjusted if too much gets dropped...
+     private val INITIAL_RECONNECT_DELAY = 1.seconds
+-    private val MAX_RECONNECT_DELAY = 30.seconds
++    // stoat-mod: teto de 60s (era 30s)
++    private val MAX_RECONNECT_DELAY = 60.seconds
+     private val PING_INTERVAL = 30.seconds // Same interval as the web clients (/revolt.js)
+     private val CONNECTION_READY_TIMEOUT = 20.seconds
+ 
+@@ -208,7 +210,10 @@ object StoatAPI {
+ 
+                     try {
+                         RealtimeSocket.updateDisconnectionState(DisconnectionState.Reconnecting)
+-                        delay(reconnectDelay)
++                        // stoat-mod: sem rede espera o teto (o monitor de rede avisa quando voltar)
++                        // e adiciona jitter para não reconectar em sincronia
++                        val wait = if (StoatAPIHost.platform.isOnline()) reconnectDelay else MAX_RECONNECT_DELAY
++                        delay(wait + (0..1000).random().milliseconds)
+                         reconnectDelay =
+                             (reconnectDelay * 2).coerceAtMost(MAX_RECONNECT_DELAY)
+                     } catch (e: CancellationException) {
+diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPIHost.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPIHost.kt
+index 5a81d9afe435aac1ad07319d512221865f4bd340..f0757a0778a68cbc30a155c3c4a06ff3b7e2ad63 100644
+--- a/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPIHost.kt
++++ b/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPIHost.kt
+@@ -26,6 +26,9 @@ interface StoatAPIPlatform {
+     fun createHttpEngine(): HttpClientEngine
+ 
+     fun onRealtimeHydrated()
++
++    // stoat-mod: permite ao StoatAPI não tentar reconectar em loop quando não há rede
++    fun isOnline(): Boolean = true
+ }
+ 
+ // Stands in until the app installs its own, so Compose previews and tests can touch
 diff --git a/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt b/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt
 index 4964a16741c54bdd3eb79ff0ff5d97805be47137..559b95f8cfa844a3f003eede76b33489408f65d7 100644
 --- a/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt
@@ -191,26 +259,18 @@ index 6f2847512ce3d8883ab725d436d7c4de1a53cc80..2ff0434d2f40d4fc38f8c694693110c0
                                  !editMode &&
                                  valueIsBlank &&
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/voice/VoiceParticipant.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/voice/VoiceParticipant.kt
-index 5ca377eb675a4da9f0273228793fda57fe51894b..b00c8c98e4d7730a030b8ebd0bfa2a04e536f96e 100644
+index 5ca377eb675a4da9f0273228793fda57fe51894b..9eb859081a8bf778869bec3e48d7fb42f845593b 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/composables/voice/VoiceParticipant.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/composables/voice/VoiceParticipant.kt
-@@ -1,8 +1,15 @@
- package chat.stoat.composables.voice
+@@ -2,6 +2,7 @@ package chat.stoat.composables.voice
  
  import androidx.compose.animation.animateColorAsState
-+import androidx.compose.animation.core.FastOutSlowInEasing
-+import androidx.compose.animation.core.RepeatMode
  import androidx.compose.animation.core.animateDpAsState
-+import androidx.compose.animation.core.animateFloat
 +import androidx.compose.animation.core.animateFloatAsState
-+import androidx.compose.animation.core.infiniteRepeatable
-+import androidx.compose.animation.core.rememberInfiniteTransition
  import androidx.compose.animation.core.spring
-+import androidx.compose.animation.core.tween
  import androidx.compose.foundation.border
  import androidx.compose.foundation.layout.Arrangement
- import androidx.compose.foundation.layout.Row
-@@ -14,7 +21,11 @@ import androidx.compose.material3.Text
+@@ -14,7 +15,11 @@ import androidx.compose.material3.Text
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.getValue
  import androidx.compose.ui.Modifier
@@ -222,7 +282,7 @@ index 5ca377eb675a4da9f0273228793fda57fe51894b..b00c8c98e4d7730a030b8ebd0bfa2a04
  import androidx.compose.ui.unit.dp
  import chat.stoat.api.StoatAPI
  import chat.stoat.composables.chat.displayNameInChannel
-@@ -50,6 +61,27 @@ fun VoiceParticipant(
+@@ -50,6 +55,17 @@ fun VoiceParticipant(
          animationSpec = spring()
      )
  
@@ -236,21 +296,11 @@ index 5ca377eb675a4da9f0273228793fda57fe51894b..b00c8c98e4d7730a030b8ebd0bfa2a04
 +        animationSpec = spring()
 +    )
 +    val auraColour = MaterialTheme.colorScheme.primary
-+    val auraPulse = rememberInfiniteTransition(label = "voice_aura")
-+    val auraPulseAlpha by auraPulse.animateFloat(
-+        initialValue = 0.85f,
-+        targetValue = 1f,
-+        animationSpec = infiniteRepeatable(
-+            animation = tween(900, easing = FastOutSlowInEasing),
-+            repeatMode = RepeatMode.Reverse
-+        ),
-+        label = "voice_aura_pulse"
-+    )
 +
      val user = StoatAPI.userCache[state.id]
      ListItem(
          modifier = modifier,
-@@ -78,11 +110,42 @@ fun VoiceParticipant(
+@@ -78,11 +94,42 @@ fun VoiceParticipant(
                  userId = state.id,
                  allowAnimation = speaking,
                  avatar = user?.avatar,
@@ -266,14 +316,14 @@ index 5ca377eb675a4da9f0273228793fda57fe51894b..b00c8c98e4d7730a030b8ebd0bfa2a04
 +                        if (micAura > 0.01f) {
 +                            val radius = size.minDimension / 2f
 +                            val ringWidth = 2.dp.toPx()
++                            // stoat-mod: sem animação infinita; só o spring do estado de fala
 +                            val intensity = micAura * (0.6f + 0.4f * speakingAura)
-+                            val pulse = if (speaking) auraPulseAlpha else 1f
 +                            val glowRadius = radius + 10.dp.toPx() * intensity
 +                            drawCircle(
 +                                brush = Brush.radialGradient(
 +                                    colorStops = *arrayOf(
 +                                        0.60f to Color.Transparent,
-+                                        0.80f to auraColour.copy(alpha = 0.55f * intensity * pulse),
++                                        0.80f to auraColour.copy(alpha = 0.55f * intensity),
 +                                        1.00f to Color.Transparent,
 +                                    ),
 +                                    center = center,
@@ -283,7 +333,7 @@ index 5ca377eb675a4da9f0273228793fda57fe51894b..b00c8c98e4d7730a030b8ebd0bfa2a04
 +                                center = center,
 +                            )
 +                            drawCircle(
-+                                color = auraColour.copy(alpha = 0.75f * intensity * pulse),
++                                color = auraColour.copy(alpha = 0.75f * intensity),
 +                                radius = radius + ringWidth,
 +                                center = center,
 +                                style = Stroke(width = ringWidth),

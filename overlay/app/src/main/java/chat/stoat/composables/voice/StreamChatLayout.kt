@@ -40,6 +40,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import chat.stoat.activities.voice.ScreenShareActivity
 import chat.stoat.composables.chat.displayNameInChannel
 import chat.stoat.core.designsystem.icons.StoatIcons
@@ -130,6 +133,23 @@ private fun StreamPlayer(
     val context = LocalContext.current
     var showControls by remember { mutableStateOf(true) }
 
+    // stoat-mod: para de decodificar o vídeo quando o app não está visível
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isStarted by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> isStarted = true
+                Lifecycle.Event.ON_STOP -> isStarted = false
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LaunchedEffect(showControls) {
         if (showControls) {
             delay(3000)
@@ -142,13 +162,15 @@ private fun StreamPlayer(
             .background(Color.Black)
             .clickable { showControls = !showControls }
     ) {
-        CompositionLocalProvider(RoomLocal provides room) {
-            VideoTrackView(
-                trackReference = stream,
-                room = room,
-                scaleType = ScaleType.FitInside,
-                modifier = Modifier.fillMaxSize()
-            )
+        if (isStarted) {
+            CompositionLocalProvider(RoomLocal provides room) {
+                VideoTrackView(
+                    trackReference = stream,
+                    room = room,
+                    scaleType = ScaleType.FitInside,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
         AnimatedVisibility(

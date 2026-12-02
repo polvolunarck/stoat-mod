@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.platform.StoatAppTheme
@@ -85,7 +88,6 @@ class ScreenShareActivity : ComponentActivity() {
         }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         setContent {
             StoatAppTheme {
@@ -105,6 +107,17 @@ class ScreenShareActivity : ComponentActivity() {
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         isInPictureInPicture.value = isInPictureInPictureMode
+    }
+
+    // stoat-mod: keep-screen-on só enquanto a tela está visível (e não em segundo plano)
+    override fun onStart() {
+        super.onStart()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    override fun onStop() {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        super.onStop()
     }
 
     private fun enterPictureInPicture() {
@@ -177,7 +190,26 @@ private fun ScreenShareScreen(
 
     BackHandler(onBack = onClose)
 
-    var quality by remember { mutableStateOf(VideoQuality.HIGH) }
+    // stoat-mod: só renderiza/decodifica o vídeo enquanto a tela está visível ou em PiP
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isStarted by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> isStarted = true
+                Lifecycle.Event.ON_STOP -> isStarted = false
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val showVideo = isStarted || isInPictureInPicture.value
+
+    // stoat-mod: qualidade padrão média (antes HIGH) para não esquentar à toa
+    var quality by remember { mutableStateOf(VideoQuality.MEDIUM) }
     var qualityMenuExpanded by remember { mutableStateOf(false) }
 
     Box(
@@ -196,29 +228,32 @@ private fun ScreenShareScreen(
                 }
 
                 // Re-apply the chosen layer when the publication or selection changes.
-                LaunchedEffect(trackRef?.publication, quality) {
+                LaunchedEffect(trackRef?.publication, quality, showVideo) {
                     (trackRef?.publication as? RemoteTrackPublication)
-                        ?.setVideoQuality(quality)
+                        ?.setVideoQuality(if (showVideo) quality else VideoQuality.LOW)
                 }
 
-                if (trackRef != null) {
-                    VideoTrackView(
-                        trackReference = trackRef,
-                        room = room,
-                        // Show the whole shared screen with letterboxing.
-                        scaleType = ScaleType.FitInside,
-                        // TextureView keeps rendering inside the PiP window.
-                        rendererType = RendererType.Texture,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    // The participant stopped sharing (or never did).
-                    Text(
-                        text = stringResource(Res.string.voice_screen_share_ended),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+                when {
+                    trackRef == null -> {
+                        // The participant stopped sharing (or never did).
+                        Text(
+                            text = stringResource(Res.string.voice_screen_share_ended),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                    showVideo -> {
+                        VideoTrackView(
+                            trackReference = trackRef,
+                            room = room,
+                            // Show the whole shared screen with letterboxing.
+                            scaleType = ScaleType.FitInside,
+                            // TextureView keeps rendering inside the PiP window.
+                            rendererType = RendererType.Texture,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
             }
         }

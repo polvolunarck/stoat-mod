@@ -37,18 +37,21 @@ class RealtimeKeepAliveService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        running = true
         createChannel()
         startForeground(NOTIF_ID, buildNotification())
         serviceScope.launch {
             ensureSession()
             launch {
                 StoatAPI.wsFrameChannel.filterIsInstance<MessageFrame>().collect { frame ->
-                    serviceScope.launch { RealtimeNotifier.handle(this@RealtimeKeepAliveService, frame) }
+                    // stoat-mod: processa uma notificação por vez (antes era 1 coroutine por mensagem)
+                    RealtimeNotifier.handle(this@RealtimeKeepAliveService, frame)
                 }
             }
             launch {
                 while (isActive) {
-                    delay(15000)
+                    // stoat-mod: era 15s; 60s já detecta logout e gasta menos CPU
+                    delay(60000)
                     val token = StoatAPI.sessionToken
                     if (token.isEmpty()) {
                         val kv = KVStorage(this@RealtimeKeepAliveService)
@@ -108,6 +111,7 @@ class RealtimeKeepAliveService : Service() {
         .build()
 
     override fun onDestroy() {
+        running = false
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -116,7 +120,12 @@ class RealtimeKeepAliveService : Service() {
         private const val CHANNEL_ID = "chat.stoat.keepalive"
         private const val NOTIF_ID = 9101
 
+        // stoat-mod: start() idempotente (ReadyFrame chega a cada reconexão)
+        @Volatile
+        private var running = false
+
         fun start(context: Context) {
+            if (running) return
             val intent = Intent(context, RealtimeKeepAliveService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
