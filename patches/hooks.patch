@@ -12,7 +12,7 @@ index e0d92def9958d95592fb290abeadddd1b9bb6d23..9df1a39dd5de5679c0fb68a9f7177bf5
          targetSdk = libs.versions.targetSdk.get().toInt()
          versionCode = 2000001
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 2784001f9a2c5d6b6c50607b4f266e561665bd19..d742c31bc9f17325608725c60882a59d497b68c3 100644
+index 902ecf45a9868bbe653396716792a3497efff9fd..8ac965786eb40b744d1e9baae7126453cb4b0263 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -9,9 +9,11 @@
@@ -51,9 +51,9 @@ index 2784001f9a2c5d6b6c50607b4f266e561665bd19..d742c31bc9f17325608725c60882a59d
          <receiver
              android:name=".c2dm.ReplyReceiver"
              android:exported="false" />
-@@ -199,6 +218,13 @@
-             android:configChanges="orientation|screenSize"
-             android:theme="@style/Theme.Stoat" />
+@@ -190,6 +209,13 @@
+             </intent-filter>
+         </activity>
  
 +        <activity
 +            android:name=".activities.voice.ScreenShareActivity"
