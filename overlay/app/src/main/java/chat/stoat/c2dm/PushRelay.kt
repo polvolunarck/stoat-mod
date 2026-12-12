@@ -12,6 +12,8 @@ import chat.stoat.api.StoatAPI
 import chat.stoat.api.mentions.MentionInbox
 import chat.stoat.api.routes.push.subscribePush
 import chat.stoat.api.routes.push.unsubscribePush
+import chat.stoat.api.settings.ModNotificationDecision
+import chat.stoat.api.settings.ModNotificationSettings
 import chat.stoat.core.model.schemas.ChannelType
 import co.touchlab.kermit.Logger
 import java.net.HttpURLConnection
@@ -106,6 +108,37 @@ object PushRelay {
         return p.getBoolean("confirmed", false) &&
             p.getString("subscribedSelfId", null) == selfId &&
             p.getString("endpoint", null) != null
+    }
+
+    /**
+     * Conta para a qual o endpoint está inscrito. Num wake frio a
+     * sessão pode não estar hidratada (StoatAPI.selfId nulo ou de uma
+     * conta anterior); é este id que diz se o autor é a própria conta.
+     */
+    fun subscribedSelfId(context: Context): String? =
+        prefs(context).getString("subscribedSelfId", null)
+
+    /**
+     * Diagnóstico discreto do último pacote: hora + resultado/motivo,
+     * sem conteúdo, autor ou canal. Para a tela do relay responder
+     * "chegou? notificou? por que não?" sem logcat.
+     */
+    fun recordDiagnostic(context: Context, code: String) {
+        prefs(context).edit()
+            .putLong("lastPacketAt", System.currentTimeMillis())
+            .putString("lastPacketResult", code)
+            .apply()
+    }
+
+    /** (hora formatada, código do resultado) ou null se nunca chegou. */
+    fun lastDiagnostic(context: Context): Pair<String, String>? {
+        val p = prefs(context)
+        val at = p.getLong("lastPacketAt", 0L)
+        val code = p.getString("lastPacketResult", null) ?: return null
+        if (at <= 0L) return null
+        val time = java.text.SimpleDateFormat("dd/MM HH:mm:ss", java.util.Locale.getDefault())
+            .format(java.util.Date(at))
+        return time to code
     }
 
     fun preferKeepAlive(context: Context): Boolean =
@@ -564,6 +597,9 @@ object PushRelay {
 
     private enum class NotifyResult { POSTED, HANDLED, FAILED }
 
+    /** Resultado + código de diagnóstico (sem conteúdo). */
+    private data class NotifyOutcome(val result: NotifyResult, val code: String)
+
     /**
      * Wake do relay (e abertura do app): busca pacotes, descriptografa,
      * notifica (dedupe contra o websocket via RealtimeNotifier) e só
@@ -602,13 +638,19 @@ object PushRelay {
                         "pacote ${headers?.optString("content-encoding")} não descriptografou; " +
                             "sem ack, tenta no próximo wake"
                     }
+                    recordDiagnostic(context, "decrypt_failed")
                 }.getOrNull() ?: continue
-                val result = runCatching {
+                val outcome = runCatching {
                     notifyFromPayload(context, String(plain, Charsets.UTF_8))
-                }.getOrDefault(NotifyResult.FAILED)
-                if (result == NotifyResult.FAILED) continue
+                }.getOrDefault(NotifyOutcome(NotifyResult.FAILED, "failed"))
+                recordDiagnostic(context, outcome.code)
+                // Ack só com postagem real ou descarte intencional
+                // comprovado (própria conta, silenciado, duplicado já
+                // postado, não-mensagem). Falha mantém o pacote no
+                // relay para o próximo wake/abertura tentar de novo.
+                if (outcome.result == NotifyResult.FAILED) continue
                 if (packetId.isNotEmpty()) ackIds.put(packetId)
-                if (result == NotifyResult.POSTED) posted++
+                if (outcome.result == NotifyResult.POSTED) posted++
             }
             if (ackIds.length() > 0) {
                 runCatching {
@@ -634,37 +676,86 @@ object PushRelay {
      *   channel:{channel_type, name?}; canal vem do tag.
      * Outros tipos (pedido de amizade etc.) são consumidos sem
      * notificar, como no caminho FCM atual.
+     *
+     * Correção da DM que não notificava: dedupe só é MARCADO depois
+     * de postar de verdade (antes, markSeenIfNew antes de permissão/
+     * postagem envenenava o retry e o ack saía sem notificação);
+     * autor compara com o subscribedSelfId (wake frio sem sessão);
+     * DM notifica salvo silêncio explícito dela, sem exigir menção.
      */
-    private suspend fun notifyFromPayload(context: Context, payload: String): NotifyResult {
+    private suspend fun notifyFromPayload(context: Context, payload: String): NotifyOutcome {
         val data = runCatching { JSONObject(payload) }.getOrNull()
-            ?: return NotifyResult.FAILED
+            ?: return NotifyOutcome(NotifyResult.FAILED, "invalid_payload")
         val message = data.optJSONObject("message")
         val channelObj = data.optJSONObject("channel")
         val isFcmShape = data.optString("type") == "push.message"
-        if (!isFcmShape && message == null && data.optString("tag").isEmpty()) {
-            return NotifyResult.HANDLED
-        }
-        val messageId = when {
-            isFcmShape -> data.optString("message")
-            message != null -> message.optString("_id")
-            // Enxuto sem id de mensagem: chave estável p/ dedupe.
-            else -> "relay-${data.optString("tag")}-${data.optLong("timestamp")}"
-        }.takeIf { it.isNotEmpty() } ?: return NotifyResult.FAILED
-        val channelId = when {
+        val channelIdHint = when {
             isFcmShape -> data.optString("channel")
             message != null -> message.optString("channel")
             else -> data.optString("tag")
         }.takeIf { it.isNotEmpty() }
             ?: channelObj?.optString("_id")?.takeIf { it.isNotEmpty() }
-            ?: return NotifyResult.FAILED
-        val authorId = when {
-            isFcmShape -> data.optString("author")
-            message != null -> message.optString("author")
-            else -> ""
-        }.ifEmpty { "relay-author" }
-        if (authorId == StoatAPI.selfId) return NotifyResult.HANDLED
-        // Dedupe compartilhado com o websocket: quem chegar primeiro notifica.
-        if (!RealtimeNotifier.markSeenIfNew(messageId)) return NotifyResult.HANDLED
+        val cachedChannel = channelIdHint?.let { StoatAPI.channelCache[it] }
+        val parsed = ModNotificationDecision.relayFields(
+            isFcmShape = isFcmShape,
+            hasMessage = message != null,
+            tag = data.optString("tag").takeIf { it.isNotEmpty() },
+            timestamp = data.optLong("timestamp"),
+            fcmMessageId = data.optString("message"),
+            fcmChannelId = data.optString("channel"),
+            fcmAuthorId = data.optString("author"),
+            messageId = message?.optString("_id"),
+            messageChannelId = message?.optString("channel"),
+            messageAuthorId = message?.optString("author"),
+            channelObjectId = channelObj?.optString("_id"),
+            channelType = channelObj?.optString("channel_type"),
+            channelServerId = channelObj?.optString("server"),
+            cachedChannelType = cachedChannel?.channelType?.value,
+            cachedServerId = cachedChannel?.server,
+        )
+        if (!parsed.isMessage) return NotifyOutcome(NotifyResult.HANDLED, "not_message")
+        val messageId = parsed.messageId
+            ?: return NotifyOutcome(NotifyResult.FAILED, "invalid_payload")
+        val channelId = parsed.channelId
+            ?: return NotifyOutcome(NotifyResult.FAILED, "invalid_payload")
+        val authorId = parsed.authorId ?: "relay-author"
+        // Já postado pelo websocket: descarte comprovado, pode ack.
+        if (RealtimeNotifier.isSeen(messageId)) {
+            return NotifyOutcome(NotifyResult.HANDLED, "duplicate")
+        }
+        val selfIds = listOf(subscribedSelfId(context), StoatAPI.selfId)
+        val mentions = (message?.optJSONArray("mentions") ?: data.optJSONArray("mentions"))
+            ?.let { arr -> List(arr.length()) { arr.optString(it) } }
+        val mentionsSelf = mentions?.any { it in selfIds } == true
+        // Nível explícito só vale com os níveis sincronizados já
+        // carregados; no frio, ausência não é silêncio.
+        val channelLevel = if (ModNotificationSettings.levelsLoaded()) {
+            ModNotificationSettings.channelLevel(channelId)
+        } else {
+            null
+        }
+        val decision = ModNotificationDecision.decide(
+            authorId = parsed.authorId,
+            selfIds = selfIds,
+            kind = parsed.kind,
+            channelLevel = channelLevel,
+            serverLevel = null,
+            mentionsSelf = mentionsSelf,
+            unknownKindNotifies = true,
+            // O pushd já aplicou os níveis; aqui só silêncio
+            // explícito do canal ou própria conta descartam.
+            serverAlreadyFiltered = true,
+        )
+        when (decision) {
+            ModNotificationDecision.Outcome.DROP_SELF ->
+                return NotifyOutcome(NotifyResult.HANDLED, "self")
+            ModNotificationDecision.Outcome.DROP_MUTED ->
+                return NotifyOutcome(NotifyResult.HANDLED, "muted")
+            ModNotificationDecision.Outcome.DROP_LEVEL,
+            ModNotificationDecision.Outcome.DROP_UNKNOWN ->
+                return NotifyOutcome(NotifyResult.HANDLED, "level")
+            ModNotificationDecision.Outcome.NOTIFY -> Unit
+        }
         val authorName = message?.optJSONObject("masquerade")?.optString("name")
             ?.takeIf { it.isNotEmpty() }
             ?: data.optString("author_name").takeIf { it.isNotEmpty() }
@@ -674,14 +765,13 @@ object PushRelay {
         // icon = avatar do autor; image = anexo (no FCM, image é o avatar).
         val avatar = data.optString("icon").takeIf { it.isNotEmpty() }
             ?: data.optString("image").takeIf { it.isNotEmpty() }
-        val channel = StoatAPI.channelCache[channelId]
-        val serverId = channel?.server
-            ?: channelObj?.optString("server")?.takeIf { it.isNotEmpty() }
+        val channel = cachedChannel ?: StoatAPI.channelCache[channelId]
+        val serverId = parsed.serverId
         val server = serverId?.let { StoatAPI.serverCache[it] }
         val payloadChannelName = channelObj?.optString("name")?.takeIf { it.isNotEmpty() }
         val channelType = channelObj?.optString("channel_type")
-        val isDirectMessage = channel?.channelType == ChannelType.DirectMessage ||
-            channelType == "DirectMessage"
+        val isDirectMessage =
+            parsed.kind == ModNotificationDecision.Kind.DIRECT_MESSAGE
         val channelName = when {
             isDirectMessage -> authorName
             channel?.channelType == ChannelType.TextChannel || channelType == "TextChannel" ->
@@ -692,8 +782,6 @@ object PushRelay {
         // Caixa de menções: só com menção explícita no payload; sem esse
         // campo não inventamos menção (DM entra pela lista de não lidas
         // do servidor ao abrir o app).
-        val mentions = (message?.optJSONArray("mentions") ?: data.optJSONArray("mentions"))
-            ?.let { arr -> List(arr.length()) { arr.optString(it) } }
         if (mentions != null && message != null) {
             runCatching {
                 MentionInbox.recordIfRelevant(
@@ -707,7 +795,7 @@ object PushRelay {
                 )
             }
         }
-        postMessageNotification(
+        val postResult = postMessageNotification(
             context = context,
             channelId = channelId,
             messageId = messageId,
@@ -719,10 +807,23 @@ object PushRelay {
             isGroupConversation = !isDirectMessage,
             conversationIconUrl = avatar,
             conversationFallbackName = server?.name ?: channelName,
-            // Avatar do autor (icon do payload): download pequeno
-            // com cache do Glide e timeout curto; sem foto, letra.
+            // Avatar do autor (icon do payload): cache/fallback
+            // imediato, foto atualiza a notificação depois — nunca
+            // segura a notificação esperando download.
             allowNetworkImages = true,
         )
-        return NotifyResult.POSTED
+        return when (postResult) {
+            ModPostResult.POSTED -> {
+                // Dedupe só agora, com a notificação postada.
+                RealtimeNotifier.markSeen(messageId)
+                NotifyOutcome(NotifyResult.POSTED, "posted")
+            }
+            ModPostResult.NO_PERMISSION ->
+                NotifyOutcome(NotifyResult.FAILED, "no_permission")
+            ModPostResult.CHANNEL_BLOCKED ->
+                NotifyOutcome(NotifyResult.FAILED, "channel_blocked")
+            ModPostResult.FAILED ->
+                NotifyOutcome(NotifyResult.FAILED, "failed")
+        }
     }
 }

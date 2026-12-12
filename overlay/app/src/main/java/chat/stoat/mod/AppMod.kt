@@ -32,6 +32,7 @@ object AppMod {
         Mod.relayStatus = { PushRelay.statusCode(app) }
         Mod.relayUrl = { PushRelay.displayUrl(app) }
         Mod.relayPreferKeepAlive = { PushRelay.preferKeepAlive(app) }
+        Mod.relayLastDiagnostic = { PushRelay.lastDiagnostic(app) }
         Mod.onRelaySaveUrl = { url ->
             // Em branco = URL padrão de fábrica; salvar reativa o relay.
             PushRelay.setRelayUrl(app, url)

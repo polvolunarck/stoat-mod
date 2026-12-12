@@ -21,6 +21,9 @@ object Mod {
     var onRelaySaveUrl: ((String?) -> Unit)? = null
     var onRelaySetPreferKeepAlive: ((Boolean) -> Unit)? = null
     var onRelayDisable: (() -> Unit)? = null
+    // Diagnóstico do último pacote do relay: (hora formatada, código
+    // do resultado) sem conteúdo; null = nenhum pacote ainda.
+    var relayLastDiagnostic: () -> Pair<String, String>? = { null }
     // Chamado quando o usuário aceita notificações (login/rationale):
     // com relay configurado, registra; sem, não faz nada.
     var onRegisterForNotifications: (() -> Unit)? = null

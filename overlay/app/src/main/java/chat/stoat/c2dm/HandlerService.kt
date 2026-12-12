@@ -140,8 +140,18 @@ class HandlerService : FirebaseMessagingService() {
             return
         }
 
-        // stoat-mod: dedupe contra websocket/relay (mesma mensagem, 1 aviso).
-        if (!RealtimeNotifier.markSeenIfNew(messageId)) return
+        // stoat-mod: dedupe contra websocket/relay (mesma mensagem, 1
+        // aviso) só OLHA aqui; marca depois de postar, para uma falha
+        // não envenenar o outro caminho. Sem permissão, nem trabalha.
+        if (RealtimeNotifier.isSeen(messageId)) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(
+                this,
+                android.Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
 
         val messageTimestamp = ULID.asTimestamp(messageId)
 
@@ -177,9 +187,10 @@ class HandlerService : FirebaseMessagingService() {
         fun loadBitmap(url: String) = Glide.with(this)
             .asBitmap()
             .load(url)
+            .override(128, 128)
             .circleCrop()
             .submit()
-            .get()
+            .get(3, java.util.concurrent.TimeUnit.SECONDS)
 
         val kv = KVStorage(this)
         val selfId = runBlocking { kv.get("selfId") }.orEmpty()
@@ -342,15 +353,8 @@ class HandlerService : FirebaseMessagingService() {
             builder.setBubbleMetadata(bubbleMetadata)
         }
 
-        NotificationManagerCompat.from(this).apply {
-            if (ActivityCompat.checkSelfPermission(
-                    this@HandlerService,
-                    android.Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                return
-            }
-            notify(channelId, NotificationID.NEW_MESSAGE, builder.build())
-        }
+        NotificationManagerCompat.from(this)
+            .notify(channelId, NotificationID.NEW_MESSAGE, builder.build())
+        RealtimeNotifier.markSeen(messageId)
     }
 }

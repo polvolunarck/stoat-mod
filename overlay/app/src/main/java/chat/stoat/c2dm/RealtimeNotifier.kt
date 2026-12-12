@@ -13,10 +13,12 @@ import chat.stoat.api.internals.has
 import chat.stoat.api.realtime.frames.receivable.LightMessageFrame
 import chat.stoat.api.realtime.frames.receivable.MessageFrame
 import chat.stoat.api.routes.channel.fetchSingleChannel
+import chat.stoat.api.settings.ModNotificationDecision
 import chat.stoat.api.settings.ModNotificationSettings
 import chat.stoat.core.model.schemas.ChannelType
 import chat.stoat.mod.Mod
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.withTimeoutOrNull
 
 object RealtimeNotifier {
     // stoat-mod: deduplica por id da mensagem (reconexões do websocket e
@@ -25,25 +27,27 @@ object RealtimeNotifier {
     private const val MAX_SEEN = 200
 
     // stoat-mod (otimização): canal desconhecido não refaz fetch HTTP a cada
-    // mensagem; tenta de novo só após 10 min.
+    // mensagem; tenta de novo após 30 s (10 min envenenava DM nova).
     private val unknownChannelAt = HashMap<String, Long>()
-    private const val UNKNOWN_CHANNEL_RETRY_MS = 600_000L
+    private const val UNKNOWN_CHANNEL_RETRY_MS = 30_000L
 
     /**
-     * stoat-mod (relay): dedupe compartilhado websocket × push relay.
-     * Retorna true se a mensagem é nova (e marca); quem chegar primeiro
-     * notifica, o outro caminho vê false e não duplica.
+     * stoat-mod: dedupe compartilhado websocket × push relay, em duas
+     * fases. [isSeen] só olha; [markSeen] só é chamado DEPOIS de a
+     * notificação postar de verdade. Antes, marcar acontecia antes de
+     * permissão/nível/postagem: um descarte ou uma falha silenciosa
+     * envenenava o outro caminho e a DM nunca notificava.
      */
-    fun markSeenIfNew(messageId: String): Boolean = !alreadySeen(messageId)
+    fun isSeen(messageId: String): Boolean = synchronized(seenMessageIds) {
+        messageId in seenMessageIds
+    }
 
-    private fun alreadySeen(messageId: String): Boolean = synchronized(seenMessageIds) {
-        if (!seenMessageIds.add(messageId)) {
-            true
-        } else {
+    fun markSeen(messageId: String) {
+        synchronized(seenMessageIds) {
+            seenMessageIds.add(messageId)
             while (seenMessageIds.size > MAX_SEEN) {
                 seenMessageIds.remove(seenMessageIds.first())
             }
-            false
         }
     }
 
@@ -92,7 +96,7 @@ object RealtimeNotifier {
             // próprio usuário; melhor não notificar do que notificar a si.
             val selfId = StoatAPI.selfId ?: return
             if (authorId == selfId) return
-            if (alreadySeen(messageId)) return
+            if (isSeen(messageId)) return
             // Sem permissão, não gasta fetch/bitmap/shortcut à toa.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ActivityCompat.checkSelfPermission(
@@ -115,7 +119,12 @@ object RealtimeNotifier {
                 if (lastMiss != null && now - lastMiss < UNKNOWN_CHANNEL_RETRY_MS) {
                     null
                 } else {
-                    runCatching { fetchSingleChannel(channelId) }.getOrNull()
+                    // Teto curto: fetch lento não segura a notificação;
+                    // estourando, decide como desconhecido sem marcar
+                    // dedupe (relay/reconexão ainda notificam).
+                    runCatching {
+                        withTimeoutOrNull(3_000) { fetchSingleChannel(channelId) }
+                    }.getOrNull()
                         ?.also { StoatAPI.channelCache[channelId] = it }
                         ?: run {
                             synchronized(unknownChannelAt) {
@@ -127,12 +136,20 @@ object RealtimeNotifier {
                 }
             }
             val serverId = channel?.server
-            val isDmOrGroup = channel?.channelType == ChannelType.DirectMessage ||
-                channel?.channelType == ChannelType.Group
+            // Canal fora do cache/fetch frio = tipo desconhecido: DM
+            // sem menção caía em "só menções" e sumia. Agora DM
+            // notifica salvo silêncio explícito dela, e desconhecido
+            // sem menção só descarta SEM marcar dedupe (o relay ainda
+            // pode notificar o mesmo pacote).
+            val kind = ModNotificationDecision.kindOf(channel?.channelType?.value, serverId)
             val mentionsSelf = mentions?.contains(selfId) == true ||
                 (flags has MessageFlag.MentionsEveryone) ||
                 (flags has MessageFlag.MentionsOnline)
-            if (!ModNotificationSettings.shouldNotify(channelId, serverId, isDmOrGroup, mentionsSelf)) {
+            if (!ModNotificationSettings.shouldNotify(
+                    channelId, serverId, kind, mentionsSelf,
+                    unknownKindNotifies = false,
+                )
+            ) {
                 return
             }
             val authorUser = StoatAPI.userCache[authorId]
@@ -166,7 +183,7 @@ object RealtimeNotifier {
                     channel.icon?.id?.let { "https://cdn.revoltusercontent.com/icons/$it" }
                 else -> image
             }
-            postMessageNotification(
+            val postResult = postMessageNotification(
                 context = context,
                 channelId = channelId,
                 messageId = messageId,
@@ -183,6 +200,16 @@ object RealtimeNotifier {
                 // mesmo autor reusa o cache, sem baixar de novo.
                 allowNetworkImages = true,
             )
+            // Dedupe só depois de postar de verdade: sem permissão,
+            // canal bloqueado ou exceção não marcam, e o relay (ou a
+            // próxima reconexão) ainda pode notificar.
+            if (postResult == ModPostResult.POSTED) {
+                markSeen(messageId)
+            } else {
+                Logger.withTag("RealtimeNotifier").w {
+                    "not posted ($postResult); dedupe nao marcado"
+                }
+            }
         } catch (t: Throwable) {
             Logger.withTag("RealtimeNotifier").w { "notify failed: ${t.message}" }
         }

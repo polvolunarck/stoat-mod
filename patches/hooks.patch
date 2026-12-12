@@ -410,7 +410,7 @@ index 5a81d9afe435aac1ad07319d512221865f4bd340..f0757a0778a68cbc30a155c3c4a06ff3
  
  // Stands in until the app installs its own, so Compose previews and tests can touch
 diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt
-index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67241409f4 100644
+index 97df002de14b3d51ad898609e0cc13a71986d506..e4e06d0e5f4a7098a5bb4175b07676c160cc5008 100644
 --- a/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt
 +++ b/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt
 @@ -6,6 +6,9 @@ import chat.stoat.api.StoatAPIHost
@@ -431,10 +431,11 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
  import chat.stoat.api.realtime.frames.receivable.MessageFrame
  import chat.stoat.api.realtime.frames.receivable.MessageReactFrame
  import chat.stoat.api.realtime.frames.receivable.MessageUpdateFrame
-@@ -50,12 +54,16 @@ import chat.stoat.api.routes.server.fetchMember
+@@ -50,12 +54,17 @@ import chat.stoat.api.routes.server.fetchMember
  import chat.stoat.api.routes.sync.SyncedSetting
  import chat.stoat.api.routes.user.addUserIfUnknown
  import chat.stoat.api.settings.LoadedSettings
++import chat.stoat.api.settings.ModNotificationDecision
 +import chat.stoat.api.settings.ModNotificationSettings
  import chat.stoat.api.settings.SyncedSettings
  import chat.stoat.core.model.data.STOAT_WEBSOCKET
@@ -448,7 +449,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
  import chat.stoat.core.model.util.ChannelVoiceState
  import chat.stoat.persistence.Database
  import co.touchlab.kermit.Logger
-@@ -69,6 +77,8 @@ import io.ktor.websocket.send
+@@ -69,6 +78,8 @@ import io.ktor.websocket.send
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.channels.consumeEach
  import kotlin.time.Clock
@@ -457,7 +458,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
  import kotlinx.serialization.SerializationException
  import kotlinx.serialization.json.jsonArray
  import kotlinx.serialization.json.jsonObject
-@@ -93,6 +103,21 @@ object RealtimeSocket {
+@@ -93,6 +104,21 @@ object RealtimeSocket {
      @Volatile
      private var lastFrameAtElapsedRealtime: Long? = null
  
@@ -479,7 +480,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
      private var _disconnectionState = mutableStateOf(DisconnectionState.Reconnecting)
      val disconnectionState: DisconnectionState
          get() = _disconnectionState.value
-@@ -130,7 +155,7 @@ object RealtimeSocket {
+@@ -130,7 +156,7 @@ object RealtimeSocket {
                          )
                      }"
                  }
@@ -488,7 +489,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
  
                  var connectionReady = false
                  incoming.consumeEach { frame ->
-@@ -138,8 +163,17 @@ object RealtimeSocket {
+@@ -138,8 +164,17 @@ object RealtimeSocket {
                          lastFrameAtElapsedRealtime = elapsedRealtimeMillis()
                          val frameString = frame.readText()
                          try {
@@ -508,7 +509,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
  
                              if (!connectionReady && isConnectionReadyFrame(
                                      frameType,
-@@ -172,6 +206,56 @@ object RealtimeSocket {
+@@ -172,6 +207,56 @@ object RealtimeSocket {
          }
      }
  
@@ -565,7 +566,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
      fun isConnectionStale(nowElapsedRealtime: Long = elapsedRealtimeMillis()): Boolean {
          if (disconnectionState != DisconnectionState.Connected) return false
          val lastFrameAt = lastFrameAtElapsedRealtime ?: return true
-@@ -182,10 +266,12 @@ object RealtimeSocket {
+@@ -182,10 +267,12 @@ object RealtimeSocket {
          if (type == "Authenticated" || type == "Ready") return true
          if (type != "Bulk") return false
  
@@ -582,7 +583,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
      }
  
      suspend fun sendPing() {
-@@ -199,128 +285,157 @@ object RealtimeSocket {
+@@ -199,128 +286,157 @@ object RealtimeSocket {
      private suspend fun handleFrame(type: String, rawFrame: String) {
          when (type) {
              "Pong" -> {
@@ -791,10 +792,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
 +                        emptyList()
 +                    }
 +                    val channelsToDelete = channelsInDatabase.filter { it !in channelsThatExist }
- 
--                Logger.d { "Adding voice states to cache." }
--                val voiceStateMap = readyFrame.voiceStates.associateBy { it.id }
--                StoatAPI.voiceStateCache.putAll(voiceStateMap)
++
 +                    channelsToDelete.forEach {
 +                        database.channelQueries.delete(it)
 +                        Logger.d {
@@ -804,21 +802,24 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
 +                        StoatAPI.channelCache.remove(it)
 +                    }
  
--                Logger.d { "New voice states: ${voiceStateMap}" }
+-                Logger.d { "Adding voice states to cache." }
+-                val voiceStateMap = readyFrame.voiceStates.associateBy { it.id }
+-                StoatAPI.voiceStateCache.putAll(voiceStateMap)
 +                    if (persistReady) {
 +                        val emojiMap = readyFrame.emojis.associateBy { it.id!! }
 +                        StoatAPI.emojiCache.putAll(emojiMap)
  
--                Logger.d { "Registering push notification channels." }
--                StoatAPIHost.platform.onRealtimeHydrated()
+-                Logger.d { "New voice states: ${voiceStateMap}" }
 +                        val voiceStateMap = readyFrame.voiceStates.associateBy { it.id }
 +                        StoatAPI.voiceStateCache.putAll(voiceStateMap)
 +                    }
  
--                StoatAPI.closeHydration()
+-                Logger.d { "Registering push notification channels." }
+-                StoatAPIHost.platform.onRealtimeHydrated()
 +                    Logger.d { "Registering push notification channels." }
 +                    StoatAPIHost.platform.onRealtimeHydrated()
-+
+ 
+-                StoatAPI.closeHydration()
 +                    StoatAPI.closeHydration()
 +                }
              }
@@ -831,7 +832,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
                  val messageFrame = StoatJson.decodeFromString(MessageFrame.serializer(), rawFrame)
                  Logger.d {
                      "Received message frame for ${messageFrame.id} in channel ${messageFrame.channel}."
-@@ -331,16 +446,40 @@ object RealtimeSocket {
+@@ -331,16 +447,40 @@ object RealtimeSocket {
                      return
                  }
  
@@ -876,7 +877,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
  
                      StoatAPI.wsFrameChannel.emit(messageFrame)
                  }
-@@ -494,6 +633,10 @@ object RealtimeSocket {
+@@ -494,6 +634,10 @@ object RealtimeSocket {
              }
  
              "UserUpdate" -> {
@@ -887,7 +888,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
                  val userUpdateFrame =
                      StoatJson.decodeFromString(UserUpdateFrame.serializer(), rawFrame)
  
-@@ -552,7 +695,9 @@ object RealtimeSocket {
+@@ -552,7 +696,9 @@ object RealtimeSocket {
                      StoatAPI.userSlowmodeCache.remove(channelUpdateFrame.id)
                  }
  
@@ -898,7 +899,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
                      channelUpdateFrame.id,
                      combined.channelType?.value ?: ChannelType.TextChannel.value,
                      combined.user,
-@@ -586,7 +731,7 @@ object RealtimeSocket {
+@@ -586,7 +732,7 @@ object RealtimeSocket {
                          }
                      }
                  }
@@ -907,7 +908,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
                      channelCreateFrame.id!!,
                      channelCreateFrame.channelType?.value ?: ChannelType.TextChannel.value,
                      channelCreateFrame.user,
-@@ -619,7 +764,9 @@ object RealtimeSocket {
+@@ -619,7 +765,9 @@ object RealtimeSocket {
  
                  StoatAPI.channelCache.remove(channelDeleteFrame.id)
                  StoatAPI.userSlowmodeCache.remove(channelDeleteFrame.id)
@@ -918,7 +919,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
  
                  if (currentChannel.server != null) {
                      val existingServer = StoatAPI.serverCache[currentChannel.server]
-@@ -650,7 +797,8 @@ object RealtimeSocket {
+@@ -650,7 +798,8 @@ object RealtimeSocket {
                      StoatAPI.channelCache[joinFrame.id] =
                          channel.copy(recipients = channel.recipients.orEmpty() + joinFrame.user)
                  }
@@ -928,7 +929,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
              }
  
              "ChannelGroupLeave" -> {
-@@ -661,7 +809,9 @@ object RealtimeSocket {
+@@ -661,7 +810,9 @@ object RealtimeSocket {
                  if (leaveFrame.user == StoatAPI.selfId) {
                      StoatAPI.channelCache.remove(leaveFrame.id)
                      StoatAPI.userSlowmodeCache.remove(leaveFrame.id)
@@ -939,7 +940,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
                      StoatAPI.wsFrameChannel.emit(ChannelDeleteFrame(id = leaveFrame.id))
                      return
                  }
-@@ -703,7 +853,8 @@ object RealtimeSocket {
+@@ -703,7 +854,8 @@ object RealtimeSocket {
  
                  val serverOwner = serverCreateFrame.server.owner
                  val serverName = serverCreateFrame.server.name
@@ -949,7 +950,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
  
                  if (canPersistServer) {
                      database.serverQueries.upsert(
-@@ -743,11 +894,13 @@ object RealtimeSocket {
+@@ -743,11 +895,13 @@ object RealtimeSocket {
                      }
                  }
  
@@ -968,7 +969,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
                  }
  
                  if (!canPersistServer) {
-@@ -815,7 +968,9 @@ object RealtimeSocket {
+@@ -815,7 +969,9 @@ object RealtimeSocket {
  
                  StoatAPI.serverCache[serverUpdateFrame.id] = updated
  
@@ -979,7 +980,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
                      try {
                          database.serverQueries.upsert(
                              updated.id!!,
-@@ -849,7 +1004,9 @@ object RealtimeSocket {
+@@ -849,7 +1005,9 @@ object RealtimeSocket {
                  deletedChannelIds.forEach { channelId ->
                      StoatAPI.channelCache.remove(channelId)
                      StoatAPI.userSlowmodeCache.remove(channelId)
@@ -990,7 +991,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
                  }
                  StoatAPI.unreads.removeChannels(deletedChannelIds)
                  StoatAPI.members.removeServer(serverDeleteFrame.id)
-@@ -859,7 +1016,9 @@ object RealtimeSocket {
+@@ -859,7 +1017,9 @@ object RealtimeSocket {
                      }
                      .forEach(StoatAPI.emojiCache::remove)
                  StoatAPI.serverCache.remove(serverDeleteFrame.id)
@@ -1001,7 +1002,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
                  StoatAPI.wsFrameChannel.emit(serverDeleteFrame)
              }
  
-@@ -1104,6 +1263,12 @@ object RealtimeSocket {
+@@ -1104,6 +1264,12 @@ object RealtimeSocket {
              }
  
              "UserSettingsUpdate" -> {
@@ -1014,7 +1015,7 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
                  val update = StoatJson.parseToJsonElement(rawFrame).jsonObject["update"]
                      ?.jsonObject
                      ?: return
-@@ -1120,14 +1285,188 @@ object RealtimeSocket {
+@@ -1120,14 +1286,191 @@ object RealtimeSocket {
              }
  
              "Authenticated" -> {
@@ -1163,13 +1164,16 @@ index 97df002de14b3d51ad898609e0cc13a71986d506..017fe86a0e84e4b121d50caff52adf67
 +        }
 +        val channel = StoatAPI.channelCache[channelId]
 +        if (channel != null) {
-+            val isDmOrGroup = channel.channelType == ChannelType.DirectMessage ||
-+                channel.channelType == ChannelType.Group
++            // DM notifica salvo silêncio explícito dela (sem menção/
++            // servidor); grupo e canal de servidor seguem o nível.
++            val kind = ModNotificationDecision.kindOf(
++                channel.channelType?.value, channel.server,
++            )
 +            val mentionsSelf = frame.mentions?.contains(selfId) == true ||
 +                (frame.flags has MessageFlag.MentionsEveryone) ||
 +                (frame.flags has MessageFlag.MentionsOnline)
 +            if (!ModNotificationSettings.shouldNotify(
-+                    channelId, channel.server, isDmOrGroup, mentionsSelf,
++                    channelId, channel.server, kind, mentionsSelf,
 +                )
 +            ) {
 +                StoatAPI.ModPerf.framesDiscarded++
@@ -1529,6 +1533,85 @@ index 7c90976cf8e7cd02201b20366046a17a551b0a11..810bb850d854e7f3cb7931e95efe30a6
      @Serializable data object CreateGroup : Route
      @Serializable data object Discover : Route
  
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/about/AboutScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/about/AboutScreen.kt
+index d51bf785847abc28f1929a7cdfadc46ab0187a73..50bb3ce0edb9d4b975a57ee10c0634d414ec343a 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/about/AboutScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/about/AboutScreen.kt
+@@ -62,6 +62,9 @@ import chat.stoat.shared.resources.about_section_debug_information_copy_as_json
+ import chat.stoat.shared.resources.about_section_debug_information_description
+ import chat.stoat.shared.resources.about_section_oss_licenses
+ import chat.stoat.shared.resources.copied
++import chat.stoat.shared.resources.mod_about_download
++import chat.stoat.shared.resources.mod_about_fork_body
++import chat.stoat.shared.resources.mod_about_fork_title
+ import chat.stoat.shared.resources.stoat_logo_white
+ import io.ktor.http.Url
+ import kotlinx.coroutines.launch
+@@ -298,6 +301,40 @@ fun AboutScreen(navigator: Navigator, viewModel: AboutViewModel = koinViewModel(
+                 }
+             }
+ 
++
++            // stoat-mod: informações do fork (não oficial) + baixar
++            // a versão mais nova.
++            Column(
++                modifier = Modifier
++                    .fillMaxWidth()
++                    .clip(MaterialTheme.shapes.large)
++                    .background(MaterialTheme.colorScheme.surfaceContainer)
++                    .padding(24.dp),
++                verticalArrangement = Arrangement.spacedBy(8.dp),
++                horizontalAlignment = Alignment.Start
++            ) {
++                Text(
++                    text = stringResource(Res.string.mod_about_fork_title),
++                    style = MaterialTheme.typography.titleMedium
++                )
++                Text(
++                    text = stringResource(Res.string.mod_about_fork_body),
++                    style = MaterialTheme.typography.bodySmall,
++                    lineHeight = 16.sp,
++                    color = LocalContentColor.current.copy(alpha = 0.7f)
++                )
++                val modUriHandler = androidx.compose.ui.platform.LocalUriHandler.current
++                TextButton(
++                    onClick = {
++                        modUriHandler.openUri(
++                            "https://github.com/polvolunarck/stoat-mod/releases/latest"
++                        )
++                    }
++                ) {
++                    Text(text = stringResource(Res.string.mod_about_download))
++                }
++            }
++
+             Text(
+                 text = stringResource(Res.string.about_brought_to_you_by),
+                 style = MaterialTheme.typography.labelSmall.copy(
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt
+index 57937fcb028c8bc02593f41bdf89ae9f3cfe3de4..71e847c331ee42c132bfe89c81fabf6ae8e11353 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt
+@@ -41,6 +41,7 @@ import chat.stoat.shared.resources.back
+ import chat.stoat.shared.resources.changelog_header
+ import chat.stoat.shared.resources.changelog_load_error
+ import chat.stoat.shared.resources.changelog_retry
++import chat.stoat.shared.resources.mod_whats_new
+ import chat.stoat.shared.resources.unknown
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+ import kotlinx.coroutines.flow.MutableSharedFlow
+@@ -173,7 +174,10 @@ fun ReadChangelogScreen(
+ 
+                     is ReadChangelogScreenUiState.Success -> {
+                         ProseMarkdown(
+-                            markdownText = uiState.changelog.markdownContent,
++                            // stoat-mod: novidades do fork primeiro,
++                            // depois o changelog oficial do Stoat.
++                            markdownText = stringResource(Res.string.mod_whats_new) +
++                                uiState.changelog.markdownContent,
+                             modifier = Modifier
+                                 .fillMaxSize()
+                                 .padding(horizontal = 16.dp)
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt
 index 39d519b60d2ae7d8132407abff5a250e58e8aa58..709215a0db17b47b520fa57748c5e839ebcbae50 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt
@@ -2061,82 +2144,3 @@ index 5848ef599d1ed5465ea3349d9d912a1d9fd5927b..903e320185c61567871433257e89c2c8
      }
  }
 \ No newline at end of file
-diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt
-index 57937fcb028c8bc02593f41bdf89ae9f3cfe3de4..71e847c331ee42c132bfe89c81fabf6ae8e11353 100644
---- a/shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt
-+++ b/shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt
-@@ -41,6 +41,7 @@ import chat.stoat.shared.resources.back
- import chat.stoat.shared.resources.changelog_header
- import chat.stoat.shared.resources.changelog_load_error
- import chat.stoat.shared.resources.changelog_retry
-+import chat.stoat.shared.resources.mod_whats_new
- import chat.stoat.shared.resources.unknown
- import kotlinx.coroutines.ExperimentalCoroutinesApi
- import kotlinx.coroutines.flow.MutableSharedFlow
-@@ -173,7 +174,10 @@ fun ReadChangelogScreen(
- 
-                     is ReadChangelogScreenUiState.Success -> {
-                         ProseMarkdown(
--                            markdownText = uiState.changelog.markdownContent,
-+                            // stoat-mod: novidades do fork primeiro,
-+                            // depois o changelog oficial do Stoat.
-+                            markdownText = stringResource(Res.string.mod_whats_new) +
-+                                uiState.changelog.markdownContent,
-                             modifier = Modifier
-                                 .fillMaxSize()
-                                 .padding(horizontal = 16.dp)
-diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/about/AboutScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/about/AboutScreen.kt
-index d51bf785847abc28f1929a7cdfadc46ab0187a73..50bb3ce0edb9d4b975a57ee10c0634d414ec343a 100644
---- a/shared/src/commonMain/kotlin/chat/stoat/screens/about/AboutScreen.kt
-+++ b/shared/src/commonMain/kotlin/chat/stoat/screens/about/AboutScreen.kt
-@@ -62,6 +62,9 @@ import chat.stoat.shared.resources.about_section_debug_information_copy_as_json
- import chat.stoat.shared.resources.about_section_debug_information_description
- import chat.stoat.shared.resources.about_section_oss_licenses
- import chat.stoat.shared.resources.copied
-+import chat.stoat.shared.resources.mod_about_download
-+import chat.stoat.shared.resources.mod_about_fork_body
-+import chat.stoat.shared.resources.mod_about_fork_title
- import chat.stoat.shared.resources.stoat_logo_white
- import io.ktor.http.Url
- import kotlinx.coroutines.launch
-@@ -298,6 +301,40 @@ fun AboutScreen(navigator: Navigator, viewModel: AboutViewModel = koinViewModel(
-                 }
-             }
- 
-+
-+            // stoat-mod: informações do fork (não oficial) + baixar
-+            // a versão mais nova.
-+            Column(
-+                modifier = Modifier
-+                    .fillMaxWidth()
-+                    .clip(MaterialTheme.shapes.large)
-+                    .background(MaterialTheme.colorScheme.surfaceContainer)
-+                    .padding(24.dp),
-+                verticalArrangement = Arrangement.spacedBy(8.dp),
-+                horizontalAlignment = Alignment.Start
-+            ) {
-+                Text(
-+                    text = stringResource(Res.string.mod_about_fork_title),
-+                    style = MaterialTheme.typography.titleMedium
-+                )
-+                Text(
-+                    text = stringResource(Res.string.mod_about_fork_body),
-+                    style = MaterialTheme.typography.bodySmall,
-+                    lineHeight = 16.sp,
-+                    color = LocalContentColor.current.copy(alpha = 0.7f)
-+                )
-+                val modUriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-+                TextButton(
-+                    onClick = {
-+                        modUriHandler.openUri(
-+                            "https://github.com/polvolunarck/stoat-mod/releases/latest"
-+                        )
-+                    }
-+                ) {
-+                    Text(text = stringResource(Res.string.mod_about_download))
-+                }
-+            }
-+
-             Text(
-                 text = stringResource(Res.string.about_brought_to_you_by),
-                 style = MaterialTheme.typography.labelSmall.copy(

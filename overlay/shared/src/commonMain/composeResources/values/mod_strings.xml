@@ -49,10 +49,22 @@
     <string name="mod_relay_prefer_keepalive">Keep permanent service anyway</string>
     <string name="mod_relay_prefer_keepalive_description">Go back to the always-on connection as the notification path.</string>
     <string name="mod_relay_disable">Disable relay</string>
-    <string name="mod_whats_new">## What\'s new in stoat-mod\n\n- **Notifications with the app closed, for any account**: install, log in and allow notifications — that\'s it. The push relay is built in and registration is automatic, even when switching accounts.\n- **Profile photo in notifications**: see who sent the message.\n- **Mentions inbox**, like Discord\'s, with unread badge.\n- **Easier on the battery**: optimized so the phone does not heat up.\n- **Relay status card**: green when active, red when not confirmed.\n- The permanent service is now only a fallback until the relay confirms.\n- The Feedback option was removed from Settings.\n\n---\n\n## From the official Stoat\n\n</string>
+    <string name="mod_whats_new">## What\'s new in stoat-mod\n\n- **Direct messages notify again**: a DM no longer disappears when the app was closed; the relay screen now shows the last packet result.\n- **Notifications with the app closed, for any account**: install, log in and allow notifications — that\'s it. The push relay is built in and registration is automatic, even when switching accounts.\n- **Profile photo in notifications**: see who sent the message.\n- **Mentions inbox**, like Discord\'s, with unread badge.\n- **Easier on the battery**: optimized so the phone does not heat up.\n- **Relay status card**: green when active, red when not confirmed.\n- The permanent service is now only a fallback until the relay confirms.\n- The Feedback option was removed from Settings.\n\n---\n\n## From the official Stoat\n\n</string>
     <string name="mod_download_title">Download the latest stoat-mod</string>
     <string name="mod_download_description">stoat-mod is an unofficial fork of Stoat. Update the app with the fork\'s latest news.</string>
     <string name="mod_about_fork_title">About this fork</string>
     <string name="mod_about_fork_body">stoat-mod is an unofficial fork of the open-source Stoat for Android app, with no official affiliation. It adds: notifications with the app closed through a push relay for any account (install and log in, that\'s it), profile photo in notifications, a Mentions inbox and battery optimizations. Credit to the original Stoat project and its contributors.</string>
     <string name="mod_about_download">Download the latest version</string>
+    <string name="mod_relay_last_packet">Last packet: %1$s — %2$s</string>
+    <string name="mod_relay_result_posted">notification posted</string>
+    <string name="mod_relay_result_duplicate">already notified by the live connection</string>
+    <string name="mod_relay_result_self">your own message, ignored</string>
+    <string name="mod_relay_result_muted">channel muted by you, ignored</string>
+    <string name="mod_relay_result_level">below your notification level, ignored</string>
+    <string name="mod_relay_result_not_message">not a message, ignored</string>
+    <string name="mod_relay_result_no_permission">no notification permission (will retry)</string>
+    <string name="mod_relay_result_channel_blocked">notification channel blocked in Android settings (will retry)</string>
+    <string name="mod_relay_result_decrypt_failed">could not decrypt (will retry)</string>
+    <string name="mod_relay_result_invalid_payload">invalid packet (will retry)</string>
+    <string name="mod_relay_result_failed">failed to post (will retry)</string>
 </resources>

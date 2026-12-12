@@ -149,6 +149,7 @@ async function sendFcmWake(env, fcmToken, packetId, now) {
         message: {
           token: fcmToken,
           data: { type: "mod.relay.wake", packetId },
+          // Prioridade alta: acorda o aparelho na hora (sem debounce nosso).
           android: { priority: "HIGH", ttl: "3600s" },
         },
       }),
@@ -158,7 +159,7 @@ async function sendFcmWake(env, fcmToken, packetId, now) {
   return res.json();
 }
 
-export async function handleRequest(request, env, now = Date.now()) {
+export async function handleRequest(request, env, now = Date.now(), ctx = null) {
   const url = new URL(request.url);
   const path = url.pathname;
   const ip = request.headers.get("cf-connecting-ip") ?? "local";
@@ -236,14 +237,9 @@ export async function handleRequest(request, env, now = Date.now()) {
       receivedAt: now,
     }), { expirationTtl: ttl });
 
-    // Log de captura: hora, tamanho, headers não sensíveis. Sem corpo.
-    const capRaw = await env.RELAY_KV.get(`cap:${deviceId}`);
-    const cap = capRaw ? JSON.parse(capRaw) : [];
-    cap.unshift({ at: now, size: bodyBytes.length, headers, packetId });
-    await env.RELAY_KV.put(`cap:${deviceId}`, JSON.stringify(cap.slice(0, MAX_CAPTURE_LOG)), {
-      expirationTtl: DEVICE_TTL_S,
-    });
-
+    // Wake IMEDIATO depois de guardar o pacote: o log de captura
+    // (get+put no KV) saía antes do FCM e atrasava a notificação à
+    // toa. Agora ele roda depois, via waitUntil quando houver.
     let wake = "capture";
     if (!captureOnly) {
       try {
@@ -255,6 +251,17 @@ export async function handleRequest(request, env, now = Date.now()) {
         console.error("fcm wake failed:", err?.message ?? "unknown");
       }
     }
+    // Log de captura: hora, tamanho, headers não sensíveis. Sem corpo.
+    const captureLog = (async () => {
+      const capRaw = await env.RELAY_KV.get(`cap:${deviceId}`);
+      const cap = capRaw ? JSON.parse(capRaw) : [];
+      cap.unshift({ at: now, size: bodyBytes.length, headers, packetId });
+      await env.RELAY_KV.put(`cap:${deviceId}`, JSON.stringify(cap.slice(0, MAX_CAPTURE_LOG)), {
+        expirationTtl: DEVICE_TTL_S,
+      });
+    })();
+    if (ctx?.waitUntil) ctx.waitUntil(captureLog);
+    else await captureLog;
     return json(201, { packetId, wake });
   }
 
@@ -323,7 +330,7 @@ export async function handleRequest(request, env, now = Date.now()) {
 }
 
 export default {
-  fetch(request, env) {
-    return handleRequest(request, env);
+  fetch(request, env, ctx) {
+    return handleRequest(request, env, Date.now(), ctx);
   },
 };

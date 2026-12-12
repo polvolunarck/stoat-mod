@@ -232,3 +232,32 @@ test("push aesgcm: headers Encryption/Crypto-Key preservados ponta a ponta, sem 
   assert.equal(packets[0].headers.hasVapid, true);
   assert.ok(!JSON.stringify(packets).includes("jwt-secreto-do-servidor"));
 });
+
+test("wake FCM sai antes do log de captura (latencia)", async () => {
+  const { env, call } = setup();
+  // IP proprio: o rate limit de register e compartilhado entre testes.
+  const reg = await call("/v1/register", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.99" },
+    body: JSON.stringify({ fcmToken: "fcm-token-de-teste-123456" }),
+  });
+  assert.equal(reg.status, 201);
+  const dev = await reg.json();
+  const endpoint = new URL(dev.endpoint);
+  let capExistedAtWake = null;
+  env.__fcmSend = async () => {
+    capExistedAtWake = [...env.RELAY_KV.map.keys()].some((k) => k.startsWith("cap:"));
+    return { name: "mock" };
+  };
+  const res = await call(endpoint.pathname, {
+    method: "POST",
+    headers: { "content-encoding": "aesgcm" },
+    body: new Uint8Array([1, 2, 3, 4]),
+  });
+  assert.equal(res.status, 201);
+  assert.equal((await res.json()).wake, "sent");
+  // No instante do wake o log de captura ainda nao tinha sido gravado;
+  // depois da resposta ele existe (status continua funcionando).
+  assert.equal(capExistedAtWake, false);
+  assert.equal([...env.RELAY_KV.map.keys()].some((k) => k.startsWith("cap:")), true);
+});

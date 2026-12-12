@@ -34,6 +34,18 @@ import chat.stoat.core.designsystem.components.CenteredListItem
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.mod_relay_description
 import chat.stoat.shared.resources.mod_relay_disable
+import chat.stoat.shared.resources.mod_relay_last_packet
+import chat.stoat.shared.resources.mod_relay_result_channel_blocked
+import chat.stoat.shared.resources.mod_relay_result_decrypt_failed
+import chat.stoat.shared.resources.mod_relay_result_duplicate
+import chat.stoat.shared.resources.mod_relay_result_failed
+import chat.stoat.shared.resources.mod_relay_result_invalid_payload
+import chat.stoat.shared.resources.mod_relay_result_level
+import chat.stoat.shared.resources.mod_relay_result_muted
+import chat.stoat.shared.resources.mod_relay_result_no_permission
+import chat.stoat.shared.resources.mod_relay_result_not_message
+import chat.stoat.shared.resources.mod_relay_result_posted
+import chat.stoat.shared.resources.mod_relay_result_self
 import chat.stoat.shared.resources.mod_relay_prefer_keepalive
 import chat.stoat.shared.resources.mod_relay_prefer_keepalive_description
 import chat.stoat.shared.resources.mod_relay_save
@@ -100,6 +112,39 @@ fun PushRelaySettingsSection() {
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
+                }
+                // Diagnóstico discreto: hora + resultado do último
+                // pacote (sem conteúdo), para saber se chegou e se
+                // notificou — ou o motivo de não ter notificado.
+                Mod.relayLastDiagnostic()?.let { (time, code) ->
+                    Text(
+                        stringResource(
+                            Res.string.mod_relay_last_packet,
+                            time,
+                            stringResource(
+                                when (code) {
+                                    "posted" -> Res.string.mod_relay_result_posted
+                                    "duplicate" -> Res.string.mod_relay_result_duplicate
+                                    "self" -> Res.string.mod_relay_result_self
+                                    "muted" -> Res.string.mod_relay_result_muted
+                                    "level" -> Res.string.mod_relay_result_level
+                                    "not_message" -> Res.string.mod_relay_result_not_message
+                                    "no_permission" ->
+                                        Res.string.mod_relay_result_no_permission
+                                    "channel_blocked" ->
+                                        Res.string.mod_relay_result_channel_blocked
+                                    "decrypt_failed" ->
+                                        Res.string.mod_relay_result_decrypt_failed
+                                    "invalid_payload" ->
+                                        Res.string.mod_relay_result_invalid_payload
+                                    else -> Res.string.mod_relay_result_failed
+                                },
+                            ),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
                 OutlinedTextField(
                     value = url,

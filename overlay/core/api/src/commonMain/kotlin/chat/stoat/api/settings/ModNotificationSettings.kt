@@ -1,8 +1,6 @@
 package chat.stoat.api.settings
 
-import chat.stoat.api.StoatAPI
 import chat.stoat.core.model.schemas.NotificationSettings
-import chat.stoat.core.model.schemas.ChannelType
 
 object NotificationLevel {
     const val ALL = "all"
@@ -14,22 +12,32 @@ object NotificationLevel {
 object ModNotificationSettings {
     fun serverLevel(serverId: String): String? = SyncedSettings.notifications.server[serverId]
 
+    /** Nível explícito do canal, se houver (null = sem ajuste próprio). */
+    fun channelLevel(channelId: String): String? =
+        SyncedSettings.notifications.channel[channelId]
+
+    /**
+     * Os níveis sincronizados já foram buscados nesta sessão? Num wake
+     * frio do relay eles podem estar vazios; nesse caso nível ausente
+     * não é silêncio — quem decide é a regra do tipo de canal.
+     */
+    fun levelsLoaded(): Boolean = SyncedSettings.notificationsFetchedAtElapsed > 0L
+
     fun shouldNotify(
         channelId: String,
         serverId: String?,
-        isDmOrGroup: Boolean,
+        kind: ModNotificationDecision.Kind,
         mentionsSelf: Boolean,
-    ): Boolean {
-        val channelLevel = SyncedSettings.notifications.channel[channelId]
-        val level = channelLevel ?: serverId?.let { SyncedSettings.notifications.server[it] }
-            ?: if (isDmOrGroup) NotificationLevel.ALL else NotificationLevel.MENTION
-        return when (level) {
-            NotificationLevel.ALL -> true
-            NotificationLevel.MENTION -> mentionsSelf
-            NotificationLevel.MUTED, NotificationLevel.NONE -> false
-            else -> if (isDmOrGroup) true else mentionsSelf
-        }
-    }
+        unknownKindNotifies: Boolean = false,
+    ): Boolean = ModNotificationDecision.decide(
+        authorId = null,
+        selfIds = emptyList(),
+        kind = kind,
+        channelLevel = channelLevel(channelId),
+        serverLevel = serverId?.let { serverLevel(it) },
+        mentionsSelf = mentionsSelf,
+        unknownKindNotifies = unknownKindNotifies,
+    ) == ModNotificationDecision.Outcome.NOTIFY
 
     suspend fun setServerLevel(serverId: String, level: String?) {
         val current: NotificationSettings = SyncedSettings.notifications
