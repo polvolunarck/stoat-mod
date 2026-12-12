@@ -178,9 +178,10 @@ object RealtimeNotifier {
                 isGroupConversation = channel?.channelType != ChannelType.DirectMessage,
                 conversationIconUrl = conversationIconUrl,
                 conversationFallbackName = server?.name ?: channelName,
-                // Em background: zero rede nova por notificação (avatar/
-                // ícone só do cache local ou letra).
-                allowNetworkImages = !StoatAPI.backgroundEconomyMode,
+                // Foto de perfil do autor: bitmap pequeno com cache
+                // do Glide (disco+memória) e timeout curto; rajada do
+                // mesmo autor reusa o cache, sem baixar de novo.
+                allowNetworkImages = true,
             )
         } catch (t: Throwable) {
             Logger.withTag("RealtimeNotifier").w { "notify failed: ${t.message}" }

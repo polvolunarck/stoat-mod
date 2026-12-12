@@ -70,7 +70,7 @@ private fun modActionLabels(): Pair<String, String> {
     return labels
 }
 
-private fun modLetterBitmap(name: String, sizePx: Int = 72): Bitmap {
+private fun modLetterBitmap(name: String, sizePx: Int = 128): Bitmap {
     val letter = name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     val color = MOD_LETTER_ICON_COLORS[abs(name.hashCode()) % MOD_LETTER_ICON_COLORS.size]
     val bitmap = createBitmap(sizePx, sizePx)
@@ -125,12 +125,16 @@ internal fun postMessageNotification(
 
     fun loadBitmap(url: String): Bitmap? =
         MOD_NOTIFICATION_BITMAP_CACHE.get(url)
-            // Em background, zero rede nova: sem cache local, usa a letra.
+            // Foto de perfil: Glide com cache em disco+memória (reusa
+            // entre notificações e processos), bitmap pequeno redondo
+            // e timeout curto — falhou, cai para a letra sem travar a
+            // notificação. Rajada do mesmo autor acerta o cache.
             ?: if (!allowNetworkImages) {
                 null
             } else {
                 Glide.with(context).asBitmap().load(url)
-                    .override(72, 72).circleCrop().submit().get()
+                    .override(128, 128).circleCrop().submit()
+                    .get(3, java.util.concurrent.TimeUnit.SECONDS)
                     .also { MOD_NOTIFICATION_BITMAP_CACHE.put(url, it) }
             }
 
@@ -221,6 +225,9 @@ internal fun postMessageNotification(
 
     val builder = NotificationCompat.Builder(context, ChannelRegistrator.CHANNEL_ID_GROUP_CONVERSATIONS_MESSAGES)
         .setSmallIcon(R.drawable.ic_stoat_24dp)
+        // Foto de perfil de quem mandou, grande ao lado do texto
+        // (além do avatar da pessoa no MessagingStyle).
+        .setLargeIcon(authorBitmap)
         .setContentTitle(authorName)
         .setContentText(body)
         .setContentIntent(contentIntent)

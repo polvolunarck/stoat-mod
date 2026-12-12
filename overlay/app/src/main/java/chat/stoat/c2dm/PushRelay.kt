@@ -719,7 +719,9 @@ object PushRelay {
             isGroupConversation = !isDirectMessage,
             conversationIconUrl = avatar,
             conversationFallbackName = server?.name ?: channelName,
-            allowNetworkImages = false,
+            // Avatar do autor (icon do payload): download pequeno
+            // com cache do Glide e timeout curto; sem foto, letra.
+            allowNetworkImages = true,
         )
         return NotifyResult.POSTED
     }
