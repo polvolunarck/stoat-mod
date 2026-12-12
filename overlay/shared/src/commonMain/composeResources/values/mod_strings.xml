@@ -38,4 +38,14 @@
     <string name="mod_mentions_time_minutes">%1$dm</string>
     <string name="mod_mentions_time_hours">%1$dh</string>
     <string name="mod_mentions_time_days">%1$dd</string>
+    <string name="mod_relay_title">Push relay (no permanent service)</string>
+    <string name="mod_relay_description">Notifications arrive through your own relay (Cloudflare Worker + Firebase) without keeping the app running. The relay only forwards sealed packages; decryption happens on this device.</string>
+    <string name="mod_relay_url_label">Relay URL (https://…)</string>
+    <string name="mod_relay_save">Save and register</string>
+    <string name="mod_relay_status_unconfigured">Not configured — using the permanent service.</string>
+    <string name="mod_relay_status_pending">Configured, registration not confirmed yet. The permanent service stays on until it confirms.</string>
+    <string name="mod_relay_status_active">Active — notifications come through the relay, permanent service off.</string>
+    <string name="mod_relay_prefer_keepalive">Keep permanent service anyway</string>
+    <string name="mod_relay_prefer_keepalive_description">Go back to the always-on connection as the notification path.</string>
+    <string name="mod_relay_disable">Disable relay</string>
 </resources>

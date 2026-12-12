@@ -29,6 +29,13 @@ object RealtimeNotifier {
     private val unknownChannelAt = HashMap<String, Long>()
     private const val UNKNOWN_CHANNEL_RETRY_MS = 600_000L
 
+    /**
+     * stoat-mod (relay): dedupe compartilhado websocket × push relay.
+     * Retorna true se a mensagem é nova (e marca); quem chegar primeiro
+     * notifica, o outro caminho vê false e não duplica.
+     */
+    fun markSeenIfNew(messageId: String): Boolean = !alreadySeen(messageId)
+
     private fun alreadySeen(messageId: String): Boolean = synchronized(seenMessageIds) {
         if (!seenMessageIds.add(messageId)) {
             true

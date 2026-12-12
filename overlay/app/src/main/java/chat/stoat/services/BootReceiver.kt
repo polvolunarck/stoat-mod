@@ -3,6 +3,7 @@ package chat.stoat.services
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import chat.stoat.c2dm.PushRelay
 
 /**
  * stoat-mod: religa o serviço de notificações após reiniciar o celular
@@ -18,7 +19,11 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             "android.intent.action.QUICKBOOT_POWERON", // constante não é pública no SDK
             Intent.ACTION_MY_PACKAGE_REPLACED,
-            -> RealtimeKeepAliveService.start(context)
+            // stoat-mod (relay): com relay confirmado, quem acorda é o
+            // FCM; não religa o serviço permanente no boot.
+            -> if (PushRelay.shouldUseKeepAlive(context)) {
+                RealtimeKeepAliveService.start(context)
+            }
         }
     }
 }

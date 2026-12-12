@@ -1529,6 +1529,33 @@ index 7c90976cf8e7cd02201b20366046a17a551b0a11..810bb850d854e7f3cb7931e95efe30a6
      @Serializable data object CreateGroup : Route
      @Serializable data object Discover : Route
  
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt
+index 39d519b60d2ae7d8132407abff5a250e58e8aa58..4df5fac1615cee39d9dc6c5f87fb8be3f994380a 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt
+@@ -56,6 +56,7 @@ import chat.stoat.api.realtime.RealtimeSocket
+ import chat.stoat.api.realtime.frames.receivable.ServerDeleteFrame
+ import chat.stoat.api.routes.microservices.gazette.getLatestChangelog
+ import chat.stoat.api.routes.push.subscribePush
++import chat.stoat.mod.Mod
+ import chat.stoat.api.routes.user.fetchSelf
+ import chat.stoat.api.settings.SyncedSettings
+ import chat.stoat.c2dm.NotificationDeepLink
+@@ -213,7 +214,13 @@ class ChatRouterViewModel(
+         viewModelScope.launch {
+             val token = pushNotifications.fetchToken() ?: return@launch
+             kvStorage.set("fcmToken", token)
+-            subscribePush(auth = token)
++            // stoat-mod (relay): com relay configurado, a inscrição é o
++            // endpoint do relay (feita no Android); sem relay, caminho atual.
++            if (Mod.relayStatus() != "unconfigured") {
++                Mod.onRegisterForNotifications?.invoke()
++            } else {
++                subscribePush(auth = token)
++            }
+         }
+     }
+ 
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/OverviewScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/OverviewScreen.kt
 index 1ccd8eb7fb29108cc03c2152f94f439ec243f6ae..cec3215af6983f91d026beae37691057d243f3ce 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/OverviewScreen.kt
@@ -1706,7 +1733,7 @@ index d2fd7e60c6319b6b7180731310fde03ff153800c..a6f0bfde86a5a43475483b4867e1f7f2
                      }
                  }
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
-index 38529b025d1de35b585d83815b6812ae2c225916..7093c54737a304e4104c283f50e9a8275d247209 100644
+index 38529b025d1de35b585d83815b6812ae2c225916..e5dc2f3a3825b58b8698467308728991f22e3372 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
 @@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
@@ -1717,7 +1744,15 @@ index 38529b025d1de35b585d83815b6812ae2c225916..7093c54737a304e4104c283f50e9a827
  import chat.stoat.api.routes.push.subscribePush
  import chat.stoat.api.routes.push.unsubscribePush
  import chat.stoat.core.designsystem.components.CenteredListItem
-@@ -34,6 +35,10 @@ import chat.stoat.shared.resources.settings_notifications_push
+@@ -23,6 +24,7 @@ import chat.stoat.core.designsystem.icons.StoatIcons
+ import chat.stoat.core.designsystem.icons.painter
+ import chat.stoat.dialogs.NotificationRationaleDialog
+ import chat.stoat.navigation.Navigator
++import chat.stoat.mod.PushRelaySettingsSection
+ import chat.stoat.persistence.KVStorage
+ import chat.stoat.platform.PushNotifications
+ import chat.stoat.platform.rememberNotificationPermissionRequest
+@@ -34,6 +36,10 @@ import chat.stoat.shared.resources.settings_notifications_push
  import chat.stoat.shared.resources.settings_notifications_push_description
  import chat.stoat.shared.resources.settings_notifications_system
  import chat.stoat.shared.resources.settings_notifications_system_description
@@ -1728,10 +1763,26 @@ index 38529b025d1de35b585d83815b6812ae2c225916..7093c54737a304e4104c283f50e9a827
  import kotlinx.coroutines.launch
  import org.jetbrains.compose.resources.stringResource
  import org.koin.compose.viewmodel.koinViewModel
-@@ -148,6 +153,36 @@ fun NotificationsSettingsScreen(
+@@ -66,6 +72,13 @@ class NotificationsSettingsScreenViewModel(
+ 
+     fun subscribeIfNeeded() {
+         if (isUpdating) return
++        // stoat-mod (relay): com relay configurado quem inscreve é o
++        // Android (endpoint do relay); não sobrescrever com endpoint fcm.
++        if (chat.stoat.mod.Mod.relayStatus() != "unconfigured") {
++            chat.stoat.mod.Mod.onRegisterForNotifications?.invoke()
++            isPushEnabled = true
++            return
++        }
+         isUpdating = true
+         viewModelScope.launch {
+             val newToken = pushNotifications.fetchToken()
+@@ -148,6 +161,38 @@ fun NotificationsSettingsScreen(
                      else viewModel.onEnableRequested()
                  }
          )
++        // stoat-mod (relay): estado do push relay + voltar ao serviço permanente
++        PushRelaySettingsSection()
 +        // stoat-mod: orientação para notificação com o app fechado
 +        // (permissão + bateria sem restrição); abre as configurações do sistema.
 +        CenteredListItem(

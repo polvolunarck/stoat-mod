@@ -10,6 +10,20 @@ object Mod {
     // stoat-mod: para o serviço de notificação na hora do logout
     // (sem depender do watchdog acordar).
     var onLogout: (() -> Unit)? = null
+
+    // stoat-mod (relay de push): ponte shared -> Android. A tela de
+    // notificações lê o estado e chama as ações; quem implementa é o
+    // AppMod (Android). Sem implementação (iOS/desktop), a seção some.
+    // status: "unconfigured" | "pending" | "active"
+    var relayStatus: () -> String = { "unconfigured" }
+    var relayUrl: () -> String? = { null }
+    var relayPreferKeepAlive: () -> Boolean = { false }
+    var onRelaySaveUrl: ((String?) -> Unit)? = null
+    var onRelaySetPreferKeepAlive: ((Boolean) -> Unit)? = null
+    var onRelayDisable: (() -> Unit)? = null
+    // Chamado quando o usuário aceita notificações (login/rationale):
+    // com relay configurado, registra; sem, não faz nada.
+    var onRegisterForNotifications: (() -> Unit)? = null
 }
 
 interface ModUi {

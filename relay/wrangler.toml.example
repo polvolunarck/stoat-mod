@@ -1,0 +1,16 @@
+# Exemplo sem segredos. Copie para wrangler.toml e preencha o id do KV.
+# O JSON da service account do Firebase NÃO vai aqui:
+#   wrangler secret put FCM_SERVICE_ACCOUNT   (cole o JSON inteiro)
+# Sem esse secret o relay roda em modo captura (guarda e registra,
+# mas não acorda o app) — útil para provar a entrega antes do Firebase.
+name = "stoat-mod-push-relay"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "RELAY_KV"
+id = "PREENCHA_COM_O_ID_DO_KV"
+
+# [vars]
+# CAPTURE_ONLY = "1"   # descomente para forçar modo captura

@@ -1,0 +1,1 @@
+{"name":"stoat-mod-push-relay","private":true,"scripts":{"deploy":"wrangler deploy","dev":"wrangler dev","test":"node --test test/relay.test.mjs test/rfc8291.test.mjs"},"type":"module"}
