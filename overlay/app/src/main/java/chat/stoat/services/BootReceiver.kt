@@ -16,7 +16,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_QUICKBOOT_POWERON,
+            "android.intent.action.QUICKBOOT_POWERON", // constante não é pública no SDK
             Intent.ACTION_MY_PACKAGE_REPLACED,
             -> RealtimeKeepAliveService.start(context)
         }
