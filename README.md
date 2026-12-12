@@ -1,5 +1,7 @@
 # ⚠️ stoat-mod — modificações no Stoat Android (reorganizado)
 
+
+> **stoat-mod é um fork não oficial do Stoat para Android**, feito a partir do app aberto do Stoat, sem afiliação oficial. Funciona para qualquer pessoa/conta ao instalar; versão mais nova: https://github.com/polvolunarck/stoat-mod/releases/latest
 Este repositório contém **apenas as modificações** do app oficial [stoatchat/for-android](https://github.com/stoatchat/for-android), mantidas de forma fácil de atualizar.
 
 ## Estrutura
