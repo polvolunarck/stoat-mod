@@ -24,4 +24,12 @@ if ! (cd "$TARGET" && git apply --3way "$MOD_ROOT/patches/hooks.patch"); then
   exit 1
 fi
 
+echo "Installing Karma icon ..."
+for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+  base64 -d "$MOD_ROOT/assets/karma-$d.b64" > "$TARGET/app/src/main/res/mipmap-$d/ic_launcher.webp"
+  base64 -d "$MOD_ROOT/assets/karma-$d.b64" > "$TARGET/app/src/main/res/mipmap-$d/ic_launcher_round.webp"
+done
+rm -f "$TARGET/app/src/main/res/drawable/ic_launcher_foreground.xml"
+base64 -d "$MOD_ROOT/assets/karma-foreground.b64" > "$TARGET/app/src/main/res/drawable/ic_launcher_foreground.png"
+
 echo "Done."

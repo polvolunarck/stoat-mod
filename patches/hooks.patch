@@ -161,7 +161,7 @@ index 523b6ad3b0c69abf2701ae08fa61b84d79a2a2ec..60f5ee110457f3c38175ea7687a452f7
  <?xml version="1.0" encoding="utf-8"?>
  <resources>
 -    <string name="app_name" translatable="false">Stoat</string>
-+    <string name="app_name" translatable="false">Stoat Mod</string>
++    <string name="app_name" translatable="false">Karma</string>
  </resources>
 diff --git a/core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt b/core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt
 index 83ec44160203687b35886a9ae3a353a86f512e1a..025ac4cb247e58fd55cdf525de059470302df3b0 100644
