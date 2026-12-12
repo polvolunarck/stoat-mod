@@ -1,0 +1,32 @@
+Copying overlay into source ...
+Applying patches/hooks.patch ...
+Applied patch to 'app/build.gradle.kts' cleanly.
+Applied patch to 'app/src/main/AndroidManifest.xml' cleanly.
+Applied patch to 'app/src/main/java/chat/stoat/AppAPIHost.kt' cleanly.
+Applied patch to 'app/src/main/java/chat/stoat/StoatApplication.kt' cleanly.
+Applied patch to 'app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt' cleanly.
+Applied patch to 'app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt' cleanly.
+Applied patch to 'app/src/main/res/values/strings.xml' cleanly.
+Applied patch to 'core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPIHost.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/realtime/frames/receivable/ReceivableFrames.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/settings/SyncedSettings.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/unreads/Unreads.kt' cleanly.
+Applied patch to 'core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt' cleanly.
+Applied patch to 'core/model/src/commonMain/kotlin/chat/stoat/core/model/data/OverridableColourScheme.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/composables/voice/VoiceParticipant.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/OverviewScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/ui/theme/OverridableColourScheme.kt' cleanly.
+Done.
