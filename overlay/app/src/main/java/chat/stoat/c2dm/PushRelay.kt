@@ -1,7 +1,10 @@
 package chat.stoat.c2dm
 
+import android.Manifest
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -46,10 +49,16 @@ import org.json.JSONObject
  * o app via FCM só com um id; aqui buscamos, descriptografamos
  * localmente e notificamos. O relay não vê senha, sessão nem conteúdo.
  *
- * Sem URL de relay configurada, nada disto roda e o comportamento
- * atual (serviço permanente) fica intacto.
+ * Instalação nova já nasce pronta: a URL do relay do mod vem embutida
+ * como padrão e o registro é automático ao logar — instalar e logar
+ * basta. A URL pode ser trocada nas configurações (relay próprio) e
+ * desativar manualmente é respeitado (não reativa sozinho). Sem relay
+ * confirmado, o serviço permanente continua como reserva.
  */
 object PushRelay {
+    /** Relay do mod, já no ar: padrão de fábrica, trocável na tela. */
+    const val DEFAULT_RELAY_URL = "https://stoat-mod-push-relay.hhgshsh29.workers.dev"
+
     private const val PREFS = "mod_push_relay"
     private const val KEYSTORE_ALIAS = "mod_push_relay_wrap"
     private const val TAG = "PushRelay"
@@ -58,8 +67,24 @@ object PushRelay {
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun relayUrl(context: Context): String? =
+    /** Desativado manualmente pelo usuário: nunca reativar sozinho. */
+    fun isDisabled(context: Context): Boolean =
+        prefs(context).getBoolean("relayDisabled", false)
+
+    fun setDisabled(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("relayDisabled", value).apply()
+    }
+
+    /** URL efetiva de operação: a do usuário ou a padrão; null se desativado. */
+    fun relayUrl(context: Context): String? {
+        if (isDisabled(context)) return null
+        return displayUrl(context)
+    }
+
+    /** URL para mostrar na tela (mesmo desativado, para poder reativar). */
+    fun displayUrl(context: Context): String =
         prefs(context).getString("relayUrl", null)?.takeIf { it.isNotBlank() }
+            ?: DEFAULT_RELAY_URL
 
     fun isConfigured(context: Context): Boolean = relayUrl(context) != null
 
@@ -78,20 +103,38 @@ object PushRelay {
     fun shouldUseKeepAlive(context: Context): Boolean =
         !isConfirmed(context) || preferKeepAlive(context)
 
+    /** Sem permissão de notificações não fingimos que está ativo. */
+    fun hasNotificationPermission(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
     fun statusCode(context: Context): String = when {
-        !isConfigured(context) -> "unconfigured"
+        // Desativado manualmente = caminho antigo (serviço permanente).
+        isDisabled(context) -> "unconfigured"
+        !hasNotificationPermission(context) -> "no_permission"
         isConfirmed(context) -> "active"
         else -> "pending"
     }
 
+    /**
+     * Salvar na tela: URL própria do usuário, ou em branco = padrão de
+     * fábrica. Salvar também reativa quem tinha desativado manualmente.
+     * Só reseta o registro se a URL efetiva mudou.
+     */
     fun setRelayUrl(context: Context, url: String?) {
         val clean = url?.trim()?.trimEnd('/')?.takeIf { it.startsWith("https://") }
-        prefs(context).edit()
-            .putString("relayUrl", clean)
-            .putBoolean("confirmed", false)
-            .remove("deviceId").remove("deviceSecret").remove("endpoint")
-            .remove("registeredFcmToken")
-            .apply()
+        val before = displayUrl(context)
+        val after = clean ?: DEFAULT_RELAY_URL
+        val edit = prefs(context).edit()
+            .putBoolean("relayDisabled", false)
+        if (clean == null) edit.remove("relayUrl") else edit.putString("relayUrl", clean)
+        if (before != after) {
+            edit.putBoolean("confirmed", false)
+                .remove("deviceId").remove("deviceSecret").remove("endpoint")
+                .remove("registeredFcmToken").remove("subscribedSelfId")
+        }
+        edit.apply()
     }
 
     // --- chaves Web Push no aparelho ---
@@ -212,12 +255,23 @@ object PushRelay {
 
     /**
      * Registra no relay (se preciso) e inscreve o endpoint na sessão.
-     * Retorna true só com os dois confirmados. Sem relay configurado,
-     * sem sessão ou sem token FCM: false, sem tocar no caminho atual.
+     * Automático ao logar/abrir e na renovação do token FCM; idempotente
+     * (já confirmado para esta conta e token: retorna sem rede, para não
+     * esquentar o celular). Sem sessão ou sem token: false, e o serviço
+     * permanente continua como reserva.
      */
     suspend fun ensureRegistered(context: Context, fcmToken: String?): Boolean {
         val base = relayUrl(context) ?: return false
-        if (fcmToken.isNullOrBlank() || StoatAPI.selfId == null) return false
+        val selfId = StoatAPI.selfId ?: return false
+        if (fcmToken.isNullOrBlank()) return false
+        val p0 = prefs(context)
+        if (p0.getBoolean("confirmed", false) &&
+            p0.getString("registeredFcmToken", null) == fcmToken &&
+            p0.getString("subscribedSelfId", null) == selfId &&
+            p0.getString("endpoint", null) != null
+        ) {
+            return true
+        }
         return withContext(Dispatchers.IO) {
             runCatching {
                 val p = prefs(context)
@@ -243,7 +297,10 @@ object PushRelay {
                     auth = b64u(keys.authSecret),
                     p256diffieHellman = b64u(keys.publicPoint),
                 )
-                p.edit().putBoolean("confirmed", true).apply()
+                p.edit()
+                    .putBoolean("confirmed", true)
+                    .putString("subscribedSelfId", selfId)
+                    .apply()
                 true
             }.onFailure {
                 Logger.withTag(TAG).w { "registro no relay falhou: ${it.message}" }
@@ -253,7 +310,8 @@ object PushRelay {
 
     /** Logout/desativar: tira a inscrição, desregistra e apaga segredos. */
     suspend fun unregister(context: Context, rotate: Boolean) {
-        val base = relayUrl(context)
+        // displayUrl: mesmo desativado agora, ainda desregistra no relay.
+        val base = displayUrl(context)
         val p = prefs(context)
         runCatching { unsubscribePush() }
         if (base != null) {
@@ -270,7 +328,8 @@ object PushRelay {
         }
         p.edit()
             .remove("deviceId").remove("deviceSecret").remove("endpoint")
-            .remove("registeredFcmToken").putBoolean("confirmed", false)
+            .remove("registeredFcmToken").remove("subscribedSelfId")
+            .putBoolean("confirmed", false)
             .apply()
         if (rotate) rotateKeys(context)
     }

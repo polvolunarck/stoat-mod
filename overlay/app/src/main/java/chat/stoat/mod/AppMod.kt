@@ -30,15 +30,12 @@ object AppMod {
         }
         // Ponte da tela de notificações (shared) para o relay (Android).
         Mod.relayStatus = { PushRelay.statusCode(app) }
-        Mod.relayUrl = { PushRelay.relayUrl(app) }
+        Mod.relayUrl = { PushRelay.displayUrl(app) }
         Mod.relayPreferKeepAlive = { PushRelay.preferKeepAlive(app) }
         Mod.onRelaySaveUrl = { url ->
+            // Em branco = URL padrão de fábrica; salvar reativa o relay.
             PushRelay.setRelayUrl(app, url)
-            if (url.isNullOrBlank()) {
-                runCatching { RealtimeKeepAliveService.start(app) }
-            } else {
-                registerRelay(app)
-            }
+            registerRelay(app)
         }
         Mod.onRelaySetPreferKeepAlive = { prefer ->
             PushRelay.setPreferKeepAlive(app, prefer)
@@ -49,13 +46,16 @@ object AppMod {
             }
         }
         Mod.onRelayDisable = {
+            // Escolha manual respeitada: não reativa sozinho depois.
+            PushRelay.setDisabled(app, true)
             scope.launch {
                 PushRelay.unregister(app, rotate = false)
-                PushRelay.setRelayUrl(app, null)
                 runCatching { RealtimeKeepAliveService.start(app) }
             }
         }
         Mod.onRegisterForNotifications = {
+            // Login/permissão concedida: registro automático, sem o
+            // usuário tocar em nada (respeita desativação manual).
             if (PushRelay.isConfigured(app)) registerRelay(app)
         }
         // stoat-mod (otimização): processo nascido em background (boot ou
@@ -63,31 +63,45 @@ object AppMod {
         val started = ProcessLifecycleOwner.get().lifecycle.currentState
             .isAtLeast(Lifecycle.State.STARTED)
         StoatAPI.setBackgroundEconomyMode(!started)
-        // stoat-mod (relay): serviço permanente só deixa de ser padrão com
-        // relay configurado E registro confirmado; sem relay/Firebase,
-        // comportamento atual intacto.
+        // stoat-mod (relay): instalação nova já nasce com a URL padrão;
+        // serviço permanente só deixa de ser padrão com registro
+        // confirmado. Desativado manualmente, nada disto roda.
         if (PushRelay.shouldUseKeepAlive(app)) {
             runCatching { RealtimeKeepAliveService.start(app) }
         }
         if (PushRelay.isConfigured(app)) registerRelay(app)
     }
 
+    private val registering = java.util.concurrent.atomic.AtomicBoolean(false)
+
     /**
-     * Registra no relay + inscreve na sessão, esperando a sessão subir
-     * (login pode completar depois do install). Confirmado e sem
-     * preferência pelo serviço permanente: para o keepalive.
+     * Registro automático: espera a sessão subir (instalar e logar
+     * basta; o login pode vir minutos depois do install e o gatilho
+     * de login chama de novo). Retry espaçado com teto, voo único e
+     * sem rede quando já confirmado — nada de loop quente.
+     * Confirmado e sem preferência pelo serviço permanente: para o
+     * keepalive. Falhando, a reserva continua e a tela mostra.
      */
     private fun registerRelay(app: Application) {
+        if (!registering.compareAndSet(false, true)) return
         scope.launch {
-            repeat(12) {
-                val token = fcmToken()
-                if (PushRelay.ensureRegistered(app, token)) {
-                    if (!PushRelay.preferKeepAlive(app)) {
-                        RealtimeKeepAliveService.stop(app)
+            try {
+                val delaysMs = longArrayOf(
+                    0, 5_000, 10_000, 20_000, 40_000, 60_000, 120_000, 180_000,
+                )
+                for (wait in delaysMs) {
+                    if (wait > 0) delay(wait)
+                    if (!PushRelay.isConfigured(app)) return@launch
+                    val token = fcmToken()
+                    if (PushRelay.ensureRegistered(app, token)) {
+                        if (!PushRelay.preferKeepAlive(app)) {
+                            RealtimeKeepAliveService.stop(app)
+                        }
+                        return@launch
                     }
-                    return@launch
                 }
-                delay(5_000)
+            } finally {
+                registering.set(false)
             }
         }
     }

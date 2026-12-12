@@ -24,6 +24,7 @@ import chat.stoat.shared.resources.mod_relay_prefer_keepalive
 import chat.stoat.shared.resources.mod_relay_prefer_keepalive_description
 import chat.stoat.shared.resources.mod_relay_save
 import chat.stoat.shared.resources.mod_relay_status_active
+import chat.stoat.shared.resources.mod_relay_status_no_permission
 import chat.stoat.shared.resources.mod_relay_status_pending
 import chat.stoat.shared.resources.mod_relay_status_unconfigured
 import chat.stoat.shared.resources.mod_relay_title
@@ -50,6 +51,7 @@ fun PushRelaySettingsSection() {
                     stringResource(
                         when (status) {
                             "active" -> Res.string.mod_relay_status_active
+                            "no_permission" -> Res.string.mod_relay_status_no_permission
                             "pending" -> Res.string.mod_relay_status_pending
                             else -> Res.string.mod_relay_status_unconfigured
                         },
@@ -74,7 +76,7 @@ fun PushRelaySettingsSection() {
                 if (status != "unconfigured") {
                     TextButton(onClick = {
                         Mod.onRelayDisable?.invoke()
-                        url = ""
+                        // Mantém a URL na tela: salvar reativa o relay.
                         status = "unconfigured"
                     }) {
                         Text(stringResource(Res.string.mod_relay_disable))
