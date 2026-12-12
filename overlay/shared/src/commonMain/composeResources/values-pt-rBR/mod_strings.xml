@@ -49,4 +49,5 @@
     <string name="mod_relay_prefer_keepalive">Manter serviço permanente mesmo assim</string>
     <string name="mod_relay_prefer_keepalive_description">Volta para a conexão sempre ligada como caminho de notificação.</string>
     <string name="mod_relay_disable">Desativar relay</string>
+    <string name="mod_whats_new">## O que há de novo no stoat-mod\n\n- **Notificações com o app fechado, para qualquer conta**: instalar, logar e permitir as notificações — só isso. O relay de push já vem embutido e o registro é automático, inclusive ao trocar de conta.\n- **Foto de perfil nas notificações**: dá para ver quem mandou a mensagem.\n- **Caixa de Menções**, tipo a do Discord, com selo de não lidas.\n- **Mais leve na bateria**: otimizado para não esquentar o celular.\n- **Cartão de estado do relay**: verde quando ativo, vermelho quando não confirmado.\n- O serviço permanente agora é só reserva até o relay confirmar.\n- A opção Feedback foi removida das Configurações.\n\n---\n\n## Do Stoat oficial\n\n</string>
 </resources>

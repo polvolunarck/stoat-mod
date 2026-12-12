@@ -1833,7 +1833,7 @@ index 38529b025d1de35b585d83815b6812ae2c225916..e5dc2f3a3825b58b8698467308728991
              headlineContent = { Text(stringResource(Res.string.settings_notifications_system)) },
              supportingContent = { Text(stringResource(Res.string.settings_notifications_system_description)) },
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt
-index d3cbcd0d05ba903268c09f51518ba8bdf5dae024..3a7e38feebdf5c463eae0f07f1584628ca6a8288 100644
+index d3cbcd0d05ba903268c09f51518ba8bdf5dae024..c0df910788d68c6f6bc8bae2dc23b7f3847a4af6 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt
 @@ -34,6 +34,7 @@ import chat.stoat.core.designsystem.icons.StoatIcons
@@ -1844,7 +1844,16 @@ index d3cbcd0d05ba903268c09f51518ba8bdf5dae024..3a7e38feebdf5c463eae0f07f1584628
  import chat.stoat.persistence.KVStorage
  import chat.stoat.platform.InviteLinks
  import chat.stoat.shared.resources.Res
-@@ -67,6 +68,7 @@ internal suspend fun clearCurrentSession(kvStorage: KVStorage) {
+@@ -49,8 +50,6 @@ import chat.stoat.shared.resources.settings_category_last
+ import chat.stoat.shared.resources.settings_category_miscellaneous
+ import chat.stoat.shared.resources.settings_changelog
+ import chat.stoat.shared.resources.settings_chat
+-import chat.stoat.shared.resources.settings_feedback
+-import chat.stoat.shared.resources.settings_feedback_description
+ import chat.stoat.shared.resources.settings_language
+ import chat.stoat.shared.resources.settings_notifications
+ import chat.stoat.shared.resources.settings_profile
+@@ -67,6 +66,7 @@ internal suspend fun clearCurrentSession(kvStorage: KVStorage) {
      kvStorage.remove("selfAvatarUrl")
      LoadedSettings.reset()
      StoatAPI.logout()
@@ -1852,6 +1861,29 @@ index d3cbcd0d05ba903268c09f51518ba8bdf5dae024..3a7e38feebdf5c463eae0f07f1584628
  }
  
  class SettingsScreenViewModel(
+@@ -339,22 +339,6 @@ fun SettingsScreen(
+                             .clickable { navigator.navigate(Route.Changelog("latest")) }
+                     )
+                     Spacer(Modifier.height(2.dp))
+-                    SettingsListItem(
+-                        headlineContent = { Text(text = stringResource(Res.string.settings_feedback)) },
+-                        supportingContent = { Text(text = stringResource(Res.string.settings_feedback_description)) },
+-                        leadingContent = {
+-                            SettingsIcon {
+-                                Icon(
+-                                    painter = StoatIcons.Feedback.painter(),
+-                                    contentDescription = null,
+-                                )
+-                            }
+-                        },
+-                        modifier = Modifier
+-                            .testTag("settings_view_feedback")
+-                            .clickable { openInvite("https://stt.gg/Testers") }
+-                    )
+-                    Spacer(Modifier.height(2.dp))
+                     SettingsListItem(
+                         last = true,
+                         headlineContent = {
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt
 index a503215964ac90f5af0c6d4e1c2fa1b07849fa39..298d7ef8ed599ea28b38aad795d73526b5bf628d 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt
@@ -1987,3 +2019,27 @@ index 5848ef599d1ed5465ea3349d9d912a1d9fd5927b..903e320185c61567871433257e89c2c8
      }
  }
 \ No newline at end of file
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt
+index 57937fcb028c8bc02593f41bdf89ae9f3cfe3de4..71e847c331ee42c132bfe89c81fabf6ae8e11353 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt
+@@ -41,6 +41,7 @@ import chat.stoat.shared.resources.back
+ import chat.stoat.shared.resources.changelog_header
+ import chat.stoat.shared.resources.changelog_load_error
+ import chat.stoat.shared.resources.changelog_retry
++import chat.stoat.shared.resources.mod_whats_new
+ import chat.stoat.shared.resources.unknown
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+ import kotlinx.coroutines.flow.MutableSharedFlow
+@@ -173,7 +174,10 @@ fun ReadChangelogScreen(
+ 
+                     is ReadChangelogScreenUiState.Success -> {
+                         ProseMarkdown(
+-                            markdownText = uiState.changelog.markdownContent,
++                            // stoat-mod: novidades do fork primeiro,
++                            // depois o changelog oficial do Stoat.
++                            markdownText = stringResource(Res.string.mod_whats_new) +
++                                uiState.changelog.markdownContent,
+                             modifier = Modifier
+                                 .fillMaxSize()
+                                 .padding(horizontal = 16.dp)
