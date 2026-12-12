@@ -77,9 +77,17 @@ jobs:
           fi
 
       - name: Prepare google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          cp source/app/google-services.json.example source/app/google-services.json
-          sed -i 's/"package_name": "chat.revolt"/"package_name": "chat.revolt.mod"/' source/app/google-services.json
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > source/app/google-services.json
+            echo "Using real google-services.json from secret (Firebase FCM enabled)"
+          else
+            cp source/app/google-services.json.example source/app/google-services.json
+            sed -i 's/"package_name": "chat.revolt"/"package_name": "chat.revolt.mod"/' source/app/google-services.json
+            echo "GOOGLE_SERVICES_JSON secret not set; using example fallback"
+          fi
           grep 'package_name' source/app/google-services.json
 
       - name: Provide build properties
