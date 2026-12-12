@@ -24,7 +24,10 @@ const MAX_PACKET_TTL_S = 3600;
 const DEFAULT_PACKET_TTL_S = 3600;
 const DEVICE_TTL_S = 180 * 24 * 3600;
 const MAX_CAPTURE_LOG = 20;
-const RATE = { windowMs: 60_000, register: 10, push: 120, fetch: 120 };
+// push: a origem é o pushd do Stoat (IP compartilhado por TODOS os
+// usuários do relay), então o teto é alto; quem protege é o segredo
+// no path do endpoint. register/fetch são por aparelho/IP do usuário.
+const RATE = { windowMs: 60_000, register: 10, push: 1200, fetch: 120 };
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();

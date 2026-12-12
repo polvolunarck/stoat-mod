@@ -292,7 +292,15 @@ object PushRelay {
         val selfId = StoatAPI.selfId ?: return false
         if (fcmToken.isNullOrBlank()) return false
         val p0 = prefs(context)
-        if (p0.getBoolean("confirmed", false) &&
+        // Registro no relay expira no KV (180 dias): renova a cada
+        // 30 dias para qualquer instalação continuar funcionando sem
+        // o usuário fazer nada, em vez de achar que está confirmado
+        // para sempre apontando para um endpoint morto.
+        val registeredAt = p0.getLong("registeredAt", 0L)
+        val registrationFresh =
+            System.currentTimeMillis() - registeredAt < 30L * 24 * 3600 * 1000
+        if (registrationFresh &&
+            p0.getBoolean("confirmed", false) &&
             p0.getString("registeredFcmToken", null) == fcmToken &&
             p0.getString("subscribedSelfId", null) == selfId &&
             p0.getString("endpoint", null) != null
@@ -303,7 +311,9 @@ object PushRelay {
             runCatching {
                 val p = prefs(context)
                 var endpoint = p.getString("endpoint", null)
-                if (endpoint == null || p.getString("registeredFcmToken", null) != fcmToken) {
+                if (endpoint == null || !registrationFresh ||
+                    p.getString("registeredFcmToken", null) != fcmToken
+                ) {
                     val res = httpJson(
                         "POST", "$base/v1/register",
                         JSONObject().put("fcmToken", fcmToken),
@@ -327,6 +337,7 @@ object PushRelay {
                 p.edit()
                     .putBoolean("confirmed", true)
                     .putString("subscribedSelfId", selfId)
+                    .putLong("registeredAt", System.currentTimeMillis())
                     .apply()
                 true
             }.onFailure {
