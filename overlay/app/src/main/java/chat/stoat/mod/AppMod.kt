@@ -22,13 +22,6 @@ object AppMod {
 
     fun install(app: Application) {
         Mod.ui = AppModUi
-        // Visual novo: preferencia salva no aparelho (vale p/ qualquer conta).
-        val visualPrefs = app.getSharedPreferences("stoat_mod_visual", android.content.Context.MODE_PRIVATE)
-        Mod.visualNew = visualPrefs.getBoolean("visual_new", true)
-        Mod.onSetVisualNew = { enabled ->
-            Mod.visualNew = enabled
-            visualPrefs.edit().putBoolean("visual_new", enabled).apply()
-        }
         Mod.onLogout = {
             // stoat-mod (relay): logout tira inscrição/registro e rotaciona
             // as chaves; serviço permanente para na hora, como antes.

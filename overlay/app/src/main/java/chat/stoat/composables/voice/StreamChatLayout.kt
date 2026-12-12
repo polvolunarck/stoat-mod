@@ -47,7 +47,6 @@ import chat.stoat.activities.voice.ScreenShareActivity
 import chat.stoat.composables.chat.displayNameInChannel
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
-import chat.stoat.mod.Mod
 import chat.stoat.mod.ModVoiceState
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.mod_stream_chat
@@ -75,7 +74,6 @@ fun StreamChatLayout(
     modifier: Modifier = Modifier,
     chat: @Composable (Modifier) -> Unit,
 ) {
-    if (!Mod.visualNew) { chat(modifier); return }
     val room = VoiceCallManager.room
     val watchedUserId = ModVoiceState.watchingWithChatUserId
     if (room == null || watchedUserId == null || VoiceCallManager.activeChannelId != channelId) {

@@ -2145,45 +2145,121 @@ index 5848ef599d1ed5465ea3349d9d912a1d9fd5927b..903e320185c61567871433257e89c2c8
  }
 \ No newline at end of file
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/ProfileSettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/ProfileSettingsScreen.kt
-index 271713ed..fa9dd605 100644
+index fa9dd605..f341883c 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/ProfileSettingsScreen.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/ProfileSettingsScreen.kt
-@@ -51,6 +51,9 @@ import chat.stoat.core.designsystem.icons.painter
- import chat.stoat.core.model.data.STOAT_FILES
- import chat.stoat.core.model.schemas.Profile
- import chat.stoat.navigation.LocalDetailBesideList
-+import chat.stoat.mod.ModProfileAboutHeader
-+import chat.stoat.mod.ModProfileAppearanceHeader
-+import chat.stoat.mod.ModVisualToggleSection
+@@ -54,6 +54,7 @@ import chat.stoat.navigation.LocalDetailBesideList
+ import chat.stoat.mod.ModProfileAboutHeader
+ import chat.stoat.mod.ModProfileAppearanceHeader
+ import chat.stoat.mod.ModVisualToggleSection
++import chat.stoat.mod.ModProfileHeader
  import chat.stoat.navigation.Navigator
  import chat.stoat.shared.resources.Res
  import chat.stoat.shared.resources.back
-@@ -323,6 +326,10 @@ fun ProfileSettingsScreen(
+@@ -317,19 +318,32 @@ fun ProfileSettingsScreen(
+                             .size(48.dp)
+                     )
+                 } else {
+-                    StoatAPI.userCache[StoatAPI.selfId]?.let {
+-                        RawUserOverview(
+-                            it,
+-                            viewModel.pendingProfile,
+-                            viewModel.pfpModel?.toString(),
+-                            viewModel.backgroundModel?.toString()
++                    // stoat-mod: previa estilo Discord, banner e avatar
++                    // juntos; tocar em cada um troca a foto, sem secao separada.
++                    StoatAPI.userCache[StoatAPI.selfId]?.let { user ->
++                        ModProfileHeader(
++                            displayName = viewModel.pendingDisplayName.ifBlank {
++                                user.displayName ?: user.username.orEmpty()
++                            },
++                            usernameLine = listOfNotNull(
++                                user.username?.let { "$it#${user.discriminator}" },
++                                viewModel.pendingPronouns.trim().takeIf { it.isNotEmpty() }
++                            ).joinToString(" \u00b7 "),
++                            pfpModel = viewModel.pfpModel,
++                            backgroundModel = viewModel.backgroundModel,
++                            onPickPfp = {
++                                viewModel.pfpModel = it
++                                viewModel.saveNewPfp()
++                            },
++                            onRemovePfp = { viewModel.removePfp() },
++                            onPickBackground = {
++                                viewModel.backgroundModel = it
++                                viewModel.saveNewBackground()
++                            },
++                            onRemoveBackground = { viewModel.removeBackground() }
                          )
                      }
  
-+                    // stoat-mod: visual novo reversivel (perfil organizado
-+                    // + transmissao com chat); desligar volta a forma anterior.
-+                    ModVisualToggleSection()
-+
+-                    // stoat-mod: visual novo reversivel (perfil organizado
+-                    // + transmissao com chat); desligar volta a forma anterior.
+-                    ModVisualToggleSection()
+-
                      AnimatedVisibility(visible = viewModel.uploadProgress > 0f) {
                          LinearProgressIndicator(
                              progress = { viewModel.uploadProgress },
-@@ -343,6 +350,8 @@ fun ProfileSettingsScreen(
+@@ -350,63 +364,6 @@ fun ProfileSettingsScreen(
                          )
                      }
  
-+                    ModProfileAppearanceHeader()
-+
-                     FlowRow(
-                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                     ) {
-@@ -396,6 +405,8 @@ fun ProfileSettingsScreen(
-                             )
-                         }
-                     }
-+                    ModProfileAboutHeader()
-+
+-                    ModProfileAppearanceHeader()
+-
+-                    FlowRow(
+-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+-                    ) {
+-                        Column(
+-                            modifier = Modifier
+-                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 0.dp)
+-                        ) {
+-                            Text(
+-                                text = stringResource(Res.string.settings_profile_profile_picture),
+-                                style = MaterialTheme.typography.labelLarge
+-                            )
+-
+-                            Spacer(Modifier.height(10.dp))
+-
+-                            InlineMediaPicker(
+-                                currentModel = viewModel.pfpModel,
+-                                circular = true,
+-                                useAvatarCircularity = true,
+-                                onPick = {
+-                                    viewModel.pfpModel = it
+-                                    viewModel.saveNewPfp()
+-                                },
+-                                canRemove = true,
+-                                onRemove = {
+-                                    viewModel.removePfp()
+-                                }
+-                            )
+-                        }
+-
+-                        Column(
+-                            modifier = Modifier
+-                                .padding(20.dp)
+-                        ) {
+-                            Text(
+-                                text = stringResource(Res.string.settings_profile_custom_background),
+-                                style = MaterialTheme.typography.labelLarge,
+-                            )
+-
+-                            Spacer(Modifier.height(10.dp))
+-
+-                            InlineMediaPicker(
+-                                currentModel = viewModel.backgroundModel,
+-                                onPick = {
+-                                    viewModel.backgroundModel = it
+-                                    viewModel.saveNewBackground()
+-                                },
+-                                canRemove = true,
+-                                onRemove = {
+-                                    viewModel.removeBackground()
+-                                }
+-                            )
+-                        }
+-                    }
+-                    ModProfileAboutHeader()
+-
                      Column(
                          modifier = Modifier
                              .padding(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 20.dp)
