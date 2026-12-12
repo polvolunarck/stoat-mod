@@ -2144,3 +2144,46 @@ index 5848ef599d1ed5465ea3349d9d912a1d9fd5927b..903e320185c61567871433257e89c2c8
      }
  }
 \ No newline at end of file
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/ProfileSettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/ProfileSettingsScreen.kt
+index 271713ed..fa9dd605 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/ProfileSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/ProfileSettingsScreen.kt
+@@ -51,6 +51,9 @@ import chat.stoat.core.designsystem.icons.painter
+ import chat.stoat.core.model.data.STOAT_FILES
+ import chat.stoat.core.model.schemas.Profile
+ import chat.stoat.navigation.LocalDetailBesideList
++import chat.stoat.mod.ModProfileAboutHeader
++import chat.stoat.mod.ModProfileAppearanceHeader
++import chat.stoat.mod.ModVisualToggleSection
+ import chat.stoat.navigation.Navigator
+ import chat.stoat.shared.resources.Res
+ import chat.stoat.shared.resources.back
+@@ -323,6 +326,10 @@ fun ProfileSettingsScreen(
+                         )
+                     }
+ 
++                    // stoat-mod: visual novo reversivel (perfil organizado
++                    // + transmissao com chat); desligar volta a forma anterior.
++                    ModVisualToggleSection()
++
+                     AnimatedVisibility(visible = viewModel.uploadProgress > 0f) {
+                         LinearProgressIndicator(
+                             progress = { viewModel.uploadProgress },
+@@ -343,6 +350,8 @@ fun ProfileSettingsScreen(
+                         )
+                     }
+ 
++                    ModProfileAppearanceHeader()
++
+                     FlowRow(
+                         horizontalArrangement = Arrangement.spacedBy(10.dp),
+                     ) {
+@@ -396,6 +405,8 @@ fun ProfileSettingsScreen(
+                             )
+                         }
+                     }
++                    ModProfileAboutHeader()
++
+                     Column(
+                         modifier = Modifier
+                             .padding(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 20.dp)

@@ -47,7 +47,15 @@ import chat.stoat.activities.voice.ScreenShareActivity
 import chat.stoat.composables.chat.displayNameInChannel
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
+import chat.stoat.mod.Mod
 import chat.stoat.mod.ModVoiceState
+import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.mod_stream_chat
+import chat.stoat.shared.resources.mod_stream_live
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import chat.stoat.voice.VoiceCallManager
 import io.livekit.android.compose.local.RoomLocal
 import io.livekit.android.compose.state.rememberTracks
@@ -67,6 +75,7 @@ fun StreamChatLayout(
     modifier: Modifier = Modifier,
     chat: @Composable (Modifier) -> Unit,
 ) {
+    if (!Mod.visualNew) { chat(modifier); return }
     val room = VoiceCallManager.room
     val watchedUserId = ModVoiceState.watchingWithChatUserId
     if (room == null || watchedUserId == null || VoiceCallManager.activeChannelId != channelId) {
@@ -105,7 +114,7 @@ fun StreamChatLayout(
                 channelId = channelId,
                 modifier = Modifier.weight(0.66f).fillMaxHeight()
             )
-            chat(Modifier.weight(0.34f).fillMaxHeight())
+            StreamChatPane(Modifier.weight(0.34f).fillMaxHeight(), chat)
         }
     } else {
         Column(modifier) {
@@ -118,7 +127,7 @@ fun StreamChatLayout(
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .aspectRatio(16f / 9f)
             )
-            chat(Modifier.fillMaxWidth().weight(1f))
+            StreamChatPane(Modifier.fillMaxWidth().weight(1f), chat)
         }
     }
 }
@@ -173,6 +182,19 @@ private fun StreamPlayer(
             }
         }
 
+        Text(
+            text = stringResource(Res.string.mod_stream_live),
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color(0xFFE02424))
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+        )
+
         AnimatedVisibility(
             visible = showControls,
             modifier = Modifier.align(Alignment.TopEnd),
@@ -216,5 +238,22 @@ private fun StreamPlayer(
                 modifier = Modifier.padding(8.dp)
             )
         }
+    }
+}
+
+/** Chat da transmissão com cabeçalho, como na Kick: ler e enviar sem sair. */
+@Composable
+private fun StreamChatPane(
+    modifier: Modifier,
+    chat: @Composable (Modifier) -> Unit,
+) {
+    Column(modifier) {
+        Text(
+            text = stringResource(Res.string.mod_stream_chat),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+        chat(Modifier.fillMaxWidth().weight(1f))
     }
 }

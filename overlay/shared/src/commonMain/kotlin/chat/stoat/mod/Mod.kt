@@ -1,6 +1,9 @@
 package chat.stoat.mod
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 
 object Mod {
@@ -27,6 +30,12 @@ object Mod {
     // Chamado quando o usuário aceita notificações (login/rationale):
     // com relay configurado, registra; sem, não faz nada.
     var onRegisterForNotifications: (() -> Unit)? = null
+
+    // stoat-mod (visual novo): perfil organizado + transmissao com chat.
+    // Ligado por padrao; desligar volta a forma anterior sem reinstalar.
+    // O Android carrega/salva a preferencia no aparelho.
+    var visualNew by mutableStateOf(true)
+    var onSetVisualNew: ((Boolean) -> Unit)? = null
 }
 
 interface ModUi {
