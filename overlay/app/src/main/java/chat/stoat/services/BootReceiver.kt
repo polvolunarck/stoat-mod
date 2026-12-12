@@ -4,10 +4,21 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
+/**
+ * stoat-mod: religa o serviço de notificações após reiniciar o celular
+ * (BOOT_COMPLETED / QUICKBOOT_POWERON têm isenção para iniciar foreground
+ * service) e após atualizar o APK (MY_PACKAGE_REPLACED; se o Android
+ * recusar o início em background, o serviço volta na próxima abertura
+ * do app). Force-stop nas configurações continua impedindo tudo até
+ * reabrir o app — limite do Android, sem contorno.
+ */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
-            RealtimeKeepAliveService.start(context)
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_QUICKBOOT_POWERON,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            -> RealtimeKeepAliveService.start(context)
         }
     }
 }

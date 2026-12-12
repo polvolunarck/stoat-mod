@@ -33,4 +33,5 @@ bash /caminho/para/stoat-mod/scripts/apply.sh .
 
 - Textos do mod ficam em `values/mod_strings.xml` / `values-pt-rBR/mod_strings.xml` (não nos `strings.xml` originais).
 - O Firebase/push do upstream não é usado pelo fluxo do mod (notificações via websocket + serviço em primeiro plano).
+- Notificação com o app fechado: o `RealtimeKeepAliveService` é `START_STICKY`, agenda reinício ao fechar pelos Recentes, religa após reboot/atualização do APK e tenta restabelecer a sessão com backoff até a rede voltar. Para funcionar bem, permita as notificações e deixe o uso de bateria do app **sem restrição** (Configurações → Notificações no app explica). Limites do Android: force-stop nas configurações impede qualquer serviço até reabrir o app, e fabricantes agressivos ainda podem matar o serviço; sem Firebase próprio não é push com processo morto por tempo indefinido.
 - Não compile pesado no celular; use GitHub Actions.

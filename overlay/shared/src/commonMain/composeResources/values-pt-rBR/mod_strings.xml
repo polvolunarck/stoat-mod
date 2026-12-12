@@ -21,4 +21,6 @@
     <string name="settings_appearance_colour_overrides_surface_container_highest">Contêiner Mais Alto</string>
     <string name="settings_appearance_colour_overrides_surface_container_low">Contêiner Baixo (janelas de baixo)</string>
     <string name="settings_appearance_colour_overrides_surface_container_lowest">Contêiner Mais Baixo</string>
+    <string name="settings_notifications_closed_app">Notificações com o app fechado</string>
+    <string name="settings_notifications_closed_app_description">Permita as notificações e deixe o uso de bateria sem restrição para as mensagens chegarem mesmo com o app fechado. Toque para abrir as configurações de notificação do sistema.</string>
 </resources>

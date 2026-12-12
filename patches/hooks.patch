@@ -12,7 +12,7 @@ index e0d92def9958d95592fb290abeadddd1b9bb6d23..9df1a39dd5de5679c0fb68a9f7177bf5
          targetSdk = libs.versions.targetSdk.get().toInt()
          versionCode = 2000001
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 902ecf45a9868bbe653396716792a3497efff9fd..8ac965786eb40b744d1e9baae7126453cb4b0263 100644
+index 902ecf45a9868bbe653396716792a3497efff9fd..c4a0d2ecd089d86c0a911b76175375e34f3e203b 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -9,9 +9,11 @@
@@ -27,7 +27,7 @@ index 902ecf45a9868bbe653396716792a3497efff9fd..8ac965786eb40b744d1e9baae7126453
  
      <!-- Up to Android 10, we need the following to take photos from the camera. -->
      <uses-permission
-@@ -71,6 +73,23 @@
+@@ -71,6 +73,25 @@
              android:exported="false"
              android:foregroundServiceType="phoneCall|microphone" />
  
@@ -42,16 +42,18 @@ index 902ecf45a9868bbe653396716792a3497efff9fd..8ac965786eb40b744d1e9baae7126453
 +
 +        <receiver
 +            android:name=".services.BootReceiver"
-+            android:exported="false">
++            android:exported="true">
 +            <intent-filter>
 +                <action android:name="android.intent.action.BOOT_COMPLETED" />
++                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
++                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
 +            </intent-filter>
 +        </receiver>
 +
          <receiver
              android:name=".c2dm.ReplyReceiver"
              android:exported="false" />
-@@ -190,6 +209,13 @@
+@@ -190,6 +211,13 @@
              </intent-filter>
          </activity>
  
@@ -564,3 +566,37 @@ index 5848ef599d1ed5465ea3349d9d912a1d9fd5927b..903e320185c61567871433257e89c2c8
      }
  }
 \ No newline at end of file
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
+index 38529b025d1de35b585d83815b6812ae2c225916..bb33f7f9d81da6d3e422736402eda05599d86485 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
+@@ -34,6 +34,8 @@ import chat.stoat.shared.resources.settings_notifications_push
+ import chat.stoat.shared.resources.settings_notifications_push_description
+ import chat.stoat.shared.resources.settings_notifications_system
+ import chat.stoat.shared.resources.settings_notifications_system_description
++import chat.stoat.shared.resources.settings_notifications_closed_app
++import chat.stoat.shared.resources.settings_notifications_closed_app_description
+ import kotlinx.coroutines.launch
+ import org.jetbrains.compose.resources.stringResource
+ import org.koin.compose.viewmodel.koinViewModel
+@@ -148,6 +150,20 @@ fun NotificationsSettingsScreen(
+                     else viewModel.onEnableRequested()
+                 }
+         )
++        // stoat-mod: orientação para notificação com o app fechado
++        // (permissão + bateria sem restrição); abre as configurações do sistema.
++        CenteredListItem(
++            headlineContent = { Text(stringResource(Res.string.settings_notifications_closed_app)) },
++            supportingContent = { Text(stringResource(Res.string.settings_notifications_closed_app_description)) },
++            trailingContent = {
++                Icon(
++                    painter = StoatIcons.SystemSettings.painter(),
++                    contentDescription = null,
++                    modifier = Modifier.padding(horizontal = 16.dp)
++                )
++            },
++            modifier = Modifier.clickable { openNotificationSettings() }
++        )
+         CenteredListItem(
+             headlineContent = { Text(stringResource(Res.string.settings_notifications_system)) },
+             supportingContent = { Text(stringResource(Res.string.settings_notifications_system_description)) },

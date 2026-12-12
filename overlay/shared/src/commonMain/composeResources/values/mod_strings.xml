@@ -21,4 +21,6 @@
     <string name="settings_appearance_colour_overrides_surface_container_highest">Surface Container Highest</string>
     <string name="settings_appearance_colour_overrides_surface_container_low">Surface Container Low</string>
     <string name="settings_appearance_colour_overrides_surface_container_lowest">Surface Container Lowest</string>
+    <string name="settings_notifications_closed_app">Notifications with the app closed</string>
+    <string name="settings_notifications_closed_app_description">Allow notifications and set battery usage to unrestricted so messages still arrive after closing the app. Tap to open system notification settings.</string>
 </resources>
