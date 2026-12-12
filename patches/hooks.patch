@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index e0d92def9958d95592fb290abeadddd1b9bb6d23..9df1a39dd5de5679c0fb68a9f7177bf5de0a3e47 100644
+index 9ca0be8dd7d48b9ee68639d4c55728bee17af93a..e266b98026e01edda94c0c774e41d371c31feeb4 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -63,7 +63,7 @@ android {
@@ -10,7 +10,7 @@ index e0d92def9958d95592fb290abeadddd1b9bb6d23..9df1a39dd5de5679c0fb68a9f7177bf5
 +        applicationId = "chat.revolt.mod"
          minSdk = libs.versions.minSdk.get().toInt()
          targetSdk = libs.versions.targetSdk.get().toInt()
-         versionCode = 2000001
+         versionCode = 2000002
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
 index 902ecf45a9868bbe653396716792a3497efff9fd..c4a0d2ecd089d86c0a911b76175375e34f3e203b 100644
 --- a/app/src/main/AndroidManifest.xml
@@ -68,7 +68,7 @@ index 902ecf45a9868bbe653396716792a3497efff9fd..c4a0d2ecd089d86c0a911b76175375e3
          <service
              android:name="com.google.android.gms.metadata.ModuleDependencies"
 diff --git a/app/src/main/java/chat/stoat/AppAPIHost.kt b/app/src/main/java/chat/stoat/AppAPIHost.kt
-index fd189f13504ec04bc56d9a1ffcccf8e428ee2755..e81a8c204e863264ce9a60c909852a457f39dd8e 100644
+index fd189f13504ec04bc56d9a1ffcccf8e428ee2755..0247efcdc8253dead72725e64267234bbd00dee7 100644
 --- a/app/src/main/java/chat/stoat/AppAPIHost.kt
 +++ b/app/src/main/java/chat/stoat/AppAPIHost.kt
 @@ -14,6 +14,7 @@ import chat.stoat.core.model.settings.Theme
@@ -79,13 +79,14 @@ index fd189f13504ec04bc56d9a1ffcccf8e428ee2755..e81a8c204e863264ce9a60c909852a45
  import com.chuckerteam.chucker.api.ChuckerCollector
  import com.chuckerteam.chucker.api.ChuckerInterceptor
  import com.chuckerteam.chucker.api.RetentionManager
-@@ -70,4 +71,7 @@ private class AppAPIPlatform(private val app: StoatApplication) : StoatAPIPlatfo
+@@ -70,4 +71,8 @@ private class AppAPIPlatform(private val app: StoatApplication) : StoatAPIPlatfo
      override fun onRealtimeHydrated() {
          ChannelRegistrator(app).register()
      }
 +
-+    // stoat-mod: usado pelo backoff do websocket
-+    override fun isOnline(): Boolean = AndroidNetworkStatus(app).isOnline()
++    // stoat-mod: usado pelo backoff do websocket (instância reusada)
++    private val networkStatus by lazy { AndroidNetworkStatus(app) }
++    override fun isOnline(): Boolean = networkStatus.isOnline()
  }
 diff --git a/app/src/main/java/chat/stoat/StoatApplication.kt b/app/src/main/java/chat/stoat/StoatApplication.kt
 index 37c025e2f510e8cf916b5f0fe7184b905b8ac2e8..66e528c0a0bcbb802689eeaefe346ba4b4270441 100644
@@ -99,6 +100,39 @@ index 37c025e2f510e8cf916b5f0fe7184b905b8ac2e8..66e528c0a0bcbb802689eeaefe346ba4
  
          if (BuildConfig.DEBUG) {
              // Enable strict mode primarily to catch non-API usage, although we detect all
+diff --git a/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt b/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt
+index 727fd98a6a924b2379dd8cd8eccb806ae0da5c1c..f9c3185ac8c75e2a4980681c4e9b263030ffd6b3 100644
+--- a/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt
++++ b/app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt
+@@ -34,6 +34,12 @@ class ChannelRegistrator(val context: Context) {
+ 
+         const val CHANNEL_ID_GROUP_VOICE = "chat.stoat.voice"
+         const val CHANNEL_ID_GROUP_VOICE_ONGOING = "chat.stoat.voice.ongoing"
++
++        // stoat-mod: registrar canais a cada Ready/reconexão repetia
++        // 6 chamadas ao sistema + 9 getStringBlocking. Uma vez por processo
++        // basta (re-registra se o canal de mensagens tiver sido apagado).
++        @Volatile
++        private var registeredInProcess = false
+     }
+ 
+     private val notificationManager =
+@@ -99,7 +105,15 @@ class ChannelRegistrator(val context: Context) {
+     }
+ 
+     fun register() {
++        if (registeredInProcess &&
++            notificationManager.getNotificationChannel(
++                CHANNEL_ID_GROUP_CONVERSATIONS_MESSAGES
++            ) != null
++        ) {
++            return
++        }
+         registerGroups()
+         registerChannels()
++        registeredInProcess = true
+     }
+ }
 diff --git a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt b/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
 index 87b0b7bd93ab6fab954094fa82ed3a7dd1b166e1..05eb5f8e325f75e1b55f147ccf304943159ae61b 100644
 --- a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
@@ -129,8 +163,40 @@ index 523b6ad3b0c69abf2701ae08fa61b84d79a2a2ec..60f5ee110457f3c38175ea7687a452f7
 -    <string name="app_name" translatable="false">Stoat</string>
 +    <string name="app_name" translatable="false">Stoat Mod</string>
  </resources>
+diff --git a/core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt b/core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt
+index 83ec44160203687b35886a9ae3a353a86f512e1a..3ace909a5b06acadf5c5dad9c6d6da09627dc843 100644
+--- a/core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt
++++ b/core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt
+@@ -62,11 +62,18 @@ class RealtimeConnectionMonitor(context: Context) : DefaultLifecycleObserver {
+     }
+ 
+     fun start() {
+-        ProcessLifecycleOwner.get().lifecycle.addObserver(this)
++        // stoat-mod: processo nascido em background (boot/serviço) já entra
++        // em modo econômico; onStart/onStop alternam depois.
++        val lifecycle = ProcessLifecycleOwner.get().lifecycle
++        StoatAPI.setBackgroundEconomyMode(
++            !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
++        )
++        lifecycle.addObserver(this)
+         connectivityManager.registerDefaultNetworkCallback(networkCallback)
+     }
+ 
+     override fun onStart(owner: LifecycleOwner) {
++        StoatAPI.setBackgroundEconomyMode(false)
+         val backgroundedAt = backgroundedAtMillis ?: return
+         backgroundedAtMillis = null
+         StoatAPI.onAppForegrounded(
+@@ -75,6 +82,7 @@ class RealtimeConnectionMonitor(context: Context) : DefaultLifecycleObserver {
+     }
+ 
+     override fun onStop(owner: LifecycleOwner) {
++        StoatAPI.setBackgroundEconomyMode(true)
+         backgroundedAtMillis = SystemClock.elapsedRealtime()
+     }
+ }
 diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt
-index e6f1a42471bf568282fcc08aa7aadaf338cea523..a7f63d56da0e907e5f3202f39312c3cdc3f4b7a2 100644
+index c3746799856e2177a031a18a9f6bd064fc94849e..6d9dff62fadeae78efc601fd094ebc391c37545c 100644
 --- a/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt
 +++ b/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt
 @@ -63,6 +63,7 @@ import kotlinx.serialization.json.Json
@@ -141,7 +207,24 @@ index e6f1a42471bf568282fcc08aa7aadaf338cea523..a7f63d56da0e907e5f3202f39312c3cd
  import kotlin.time.Duration.Companion.seconds
  import chat.stoat.core.model.schemas.Channel as ChannelSchema
  
-@@ -127,7 +128,8 @@ object StoatAPI {
+@@ -113,7 +114,15 @@ val StoatHttp = HttpClient(StoatAPIHost.platform.createHttpEngine()) {
+         exponentialDelay()
+     }
+ 
+-    install(Logging) { level = LogLevel.INFO }
++    // stoat-mod: log HTTP INFO em release custava CPU/IO em toda requisição
++    // (fetchSelf/settings/unreads a cada reconexão). Só em debug.
++    install(Logging) {
++        level = if (runCatching { StoatAPIHost.config.isDebug }.getOrDefault(false)) {
++            LogLevel.INFO
++        } else {
++            LogLevel.NONE
++        }
++    }
+ 
+     defaultRequest {
+         url(STOAT_BASE)
+@@ -127,7 +136,8 @@ object StoatAPI {
      private const val WS_EVENT_BUFFER_CAPACITY =
          128 // arbitrary -- should be adjusted if too much gets dropped...
      private val INITIAL_RECONNECT_DELAY = 1.seconds
@@ -151,7 +234,27 @@ index e6f1a42471bf568282fcc08aa7aadaf338cea523..a7f63d56da0e907e5f3202f39312c3cd
      private val PING_INTERVAL = 30.seconds // Same interval as the web clients (/revolt.js)
      private val CONNECTION_READY_TIMEOUT = 20.seconds
  
-@@ -208,7 +210,10 @@ object StoatAPI {
+@@ -145,6 +155,19 @@ object StoatAPI {
+ 
+     var selfId: String? = null
+ 
++    /**
++     * stoat-mod: com o app fechado/em background, só o necessário para
++     * notificar é processado (ver RealtimeSocket). Ao voltar ao foreground
++     * o monitor desliga isto e a reconexão/Ready restaura o estado.
++     */
++    @Volatile
++    var backgroundEconomyMode: Boolean = false
++        private set
++
++    fun setBackgroundEconomyMode(enabled: Boolean) {
++        backgroundEconomyMode = enabled
++    }
++
+     var sessionToken: String = ""
+         private set
+     var sessionId: String = ""
+@@ -208,7 +231,10 @@ object StoatAPI {
  
                      try {
                          RealtimeSocket.updateDisconnectionState(DisconnectionState.Reconnecting)
@@ -163,6 +266,26 @@ index e6f1a42471bf568282fcc08aa7aadaf338cea523..a7f63d56da0e907e5f3202f39312c3cd
                          reconnectDelay =
                              (reconnectDelay * 2).coerceAtMost(MAX_RECONNECT_DELAY)
                      } catch (e: CancellationException) {
+@@ -287,12 +313,18 @@ object StoatAPI {
+         pingCoroutine?.cancel()
+         pingCoroutine = socketScope.launch {
+             while (isActive) {
+-                delay(PING_INTERVAL)
++                // stoat-mod: ping só após PING_INTERVAL de silêncio. Antes era
++                // fixo a cada 30s mesmo com tráfego chegando (ping+pong extras
++                // acordando rádio/CPU). No idle continua 30s, como o cliente web.
++                delay(RealtimeSocket.millisUntilPingDue(PING_INTERVAL).milliseconds)
+                 try {
+                     if (RealtimeSocket.isConnectionStale()) {
+                         requestReconnect("no server frames received recently")
+                         continue
+                     }
++                    if (RealtimeSocket.millisUntilPingDue(PING_INTERVAL) > 0L) {
++                        continue // chegou frame enquanto esperava; recalcula o prazo
++                    }
+                     RealtimeSocket.sendPing()
+                 } catch (e: CancellationException) {
+                     throw e
 diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPIHost.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPIHost.kt
 index 5a81d9afe435aac1ad07319d512221865f4bd340..f0757a0778a68cbc30a155c3c4a06ff3b7e2ad63 100644
 --- a/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPIHost.kt
@@ -177,6 +300,274 @@ index 5a81d9afe435aac1ad07319d512221865f4bd340..f0757a0778a68cbc30a155c3c4a06ff3
  }
  
  // Stands in until the app installs its own, so Compose previews and tests can touch
+diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt
+index 97df002de14b3d51ad898609e0cc13a71986d506..b54c70e8240553558992273097eb419219ae93d2 100644
+--- a/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt
++++ b/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt
+@@ -93,6 +93,34 @@ object RealtimeSocket {
+     @Volatile
+     private var lastFrameAtElapsedRealtime: Long? = null
+ 
++    // stoat-mod: frames que não afetam notificação nem cache essencial.
++    // Em background são descartados antes de decodificar/atualizar Compose/DB;
++    // ao reabrir, a reconexão (Ready) restaura o estado.
++    private val BACKGROUND_DISCARD_TYPES = setOf(
++        "MessageAppend", "MessageUpdate", "MessageDelete",
++        "MessageReact", "MessageUnreact",
++        "UserRelationship", "UserSlowmodes",
++        "EmojiCreate", "EmojiDelete",
++        "ChannelStartTyping", "ChannelStopTyping",
++        "ServerMemberUpdate", "ServerMemberJoin", "ServerMemberLeave",
++        "ServerRoleUpdate", "ServerRoleRanksUpdate", "ServerRoleDelete",
++        "VoiceChannelJoin", "VoiceChannelLeave", "VoiceChannelMove",
++        "UserVoiceStateUpdate", "UserMoveVoiceChannel",
++    )
++
++    // stoat-mod: throttle do fetch de settings em background (Authenticated
++    // chega a cada reconexão; níveis de notificação mudam via UserSettingsUpdate).
++    @Volatile
++    private var lastSettingsFetchElapsed: Long = 0L
++
++    private val ESSENTIAL_BULK_MARKERS = listOf(
++        "\"Message\"", "\"Ready\"", "\"Authenticated\"",
++        "\"ChannelAck\"", "\"UserSettingsUpdate\"", "\"UserUpdate\"",
++        "\"ChannelCreate\"", "\"ChannelUpdate\"", "\"ChannelDelete\"",
++        "\"ChannelGroupJoin\"", "\"ChannelGroupLeave\"",
++        "\"ServerCreate\"", "\"ServerUpdate\"", "\"ServerDelete\"",
++    )
++
+     private var _disconnectionState = mutableStateOf(DisconnectionState.Reconnecting)
+     val disconnectionState: DisconnectionState
+         get() = _disconnectionState.value
+@@ -138,8 +166,16 @@ object RealtimeSocket {
+                         lastFrameAtElapsedRealtime = elapsedRealtimeMillis()
+                         val frameString = frame.readText()
+                         try {
+-                            val frameType =
+-                                StoatJson.decodeFromString(AnyFrame.serializer(), frameString).type
++                            // stoat-mod: extrai o type sem decodificar o frame
++                            // inteiro só para descobrir o tipo.
++                            val frameType = extractFrameType(frameString)
++                                ?: StoatJson.decodeFromString(AnyFrame.serializer(), frameString).type
++
++                            if (StoatAPI.backgroundEconomyMode &&
++                                frameType in BACKGROUND_DISCARD_TYPES
++                            ) {
++                                return@consumeEach
++                            }
+ 
+                             if (!connectionReady && isConnectionReadyFrame(
+                                     frameType,
+@@ -172,6 +208,41 @@ object RealtimeSocket {
+         }
+     }
+ 
++    /**
++     * stoat-mod: quanto falta para o ping ser devido (silêncio de
++     * [interval] sem nenhum frame). Desconectado: acorda pouco (60s),
++     * quem reconecta é o loop do StoatAPI.
++     */
++    fun millisUntilPingDue(
++        interval: kotlin.time.Duration,
++        nowElapsedRealtime: Long = elapsedRealtimeMillis(),
++    ): Long {
++        if (disconnectionState != DisconnectionState.Connected) return 60_000L
++        val lastFrameAt = lastFrameAtElapsedRealtime ?: return interval.inWholeMilliseconds
++        val remaining = interval.inWholeMilliseconds - (nowElapsedRealtime - lastFrameAt)
++        return remaining.coerceIn(0L, interval.inWholeMilliseconds)
++    }
++
++    private fun extractFrameType(rawFrame: String): String? {
++        // O campo "type" vem no início do objeto; busca barata sem JSON parse.
++        val marker = "\"type\""
++        val markerAt = rawFrame.indexOf(marker)
++        if (markerAt < 0 || markerAt > 64) return null
++        val colon = rawFrame.indexOf(':', markerAt + marker.length)
++        if (colon < 0) return null
++        val openQuote = rawFrame.indexOf('"', colon)
++        if (openQuote < 0) return null
++        val closeQuote = rawFrame.indexOf('"', openQuote + 1)
++        if (closeQuote < 0) return null
++        return rawFrame.substring(openQuote + 1, closeQuote)
++    }
++
++    private fun bulkMayContainEssential(rawFrame: String): Boolean {
++        // Busca textual barata: só decodifica o lote se houver algo que
++        // afeta notificação/cache essencial.
++        return ESSENTIAL_BULK_MARKERS.any { rawFrame.contains(it) }
++    }
++
+     fun isConnectionStale(nowElapsedRealtime: Long = elapsedRealtimeMillis()): Boolean {
+         if (disconnectionState != DisconnectionState.Connected) return false
+         val lastFrameAt = lastFrameAtElapsedRealtime ?: return true
+@@ -183,7 +254,9 @@ object RealtimeSocket {
+         if (type != "Bulk") return false
+ 
+         return StoatJson.decodeFromString(BulkFrame.serializer(), rawFrame).v.any { frame ->
+-            val frameType = StoatJson.decodeFromString(AnyFrame.serializer(), frame.toString()).type
++            val frameString = frame.toString()
++            val frameType = extractFrameType(frameString)
++                ?: StoatJson.decodeFromString(AnyFrame.serializer(), frameString).type
+             frameType == "Authenticated" || frameType == "Ready"
+         }
+     }
+@@ -199,17 +272,27 @@ object RealtimeSocket {
+     private suspend fun handleFrame(type: String, rawFrame: String) {
+         when (type) {
+             "Pong" -> {
+-                val pongFrame = StoatJson.decodeFromString(PongFrame.serializer(), rawFrame)
+-                Logger.d { "Received pong frame for ${pongFrame.data}" }
++                // stoat-mod: pong só confirma vida (lastFrameAt já atualizado);
++                // decodificar/logar a cada 30s era custo puro.
+             }
+ 
+             "Bulk" -> {
++                // stoat-mod: em background, se o lote não tem nada essencial,
++                // nem decodifica a árvore JSON.
++                if (StoatAPI.backgroundEconomyMode && !bulkMayContainEssential(rawFrame)) {
++                    return
++                }
+                 val bulkFrame = StoatJson.decodeFromString(BulkFrame.serializer(), rawFrame)
+-                Logger.d { "Received bulk frame with ${bulkFrame.v.size} sub-frames." }
+                 bulkFrame.v.forEach { subFrame ->
+-                    val subFrameType =
+-                        StoatJson.decodeFromString(AnyFrame.serializer(), subFrame.toString()).type
+-                    handleFrame(subFrameType, subFrame.toString())
++                    val subFrameString = subFrame.toString()
++                    val subFrameType = extractFrameType(subFrameString)
++                        ?: StoatJson.decodeFromString(AnyFrame.serializer(), subFrameString).type
++                    if (StoatAPI.backgroundEconomyMode &&
++                        subFrameType in BACKGROUND_DISCARD_TYPES
++                    ) {
++                        return@forEach
++                    }
++                    handleFrame(subFrameType, subFrameString)
+                 }
+             }
+ 
+@@ -233,8 +316,14 @@ object RealtimeSocket {
+                 val serverMap = readyFrame.servers.associateBy { it.id!! }
+                 StoatAPI.serverCache.putAll(serverMap)
+ 
++                // stoat-mod: em background não persiste no banco a cada
++                // reconexão (upsert de todos os servidores/canais = flash/CPU).
++                // O cache em memória basta para notificar; ao reabrir, o
++                // Ready em foreground persiste.
++                val persistReady = !StoatAPI.backgroundEconomyMode
++
+                 // Cache servers in persistent local database
+-                readyFrame.servers.map {
++                if (persistReady) readyFrame.servers.map {
+                     if (it.id == null || it.owner == null || it.name == null) {
+                         return@map
+                     }
+@@ -252,7 +341,11 @@ object RealtimeSocket {
+ 
+                 // Remove servers that are not in the ready frame
+                 val serversThatExist = readyFrame.servers.mapNotNull { it.id }
+-                val serversInDatabase = database.serverQueries.selectAllIds().executeAsList()
++                val serversInDatabase = if (persistReady) {
++                    database.serverQueries.selectAllIds().executeAsList()
++                } else {
++                    emptyList()
++                }
+                 val serversToDelete = serversInDatabase.filter { it !in serversThatExist }
+ 
+                 serversToDelete.forEach {
+@@ -269,7 +362,7 @@ object RealtimeSocket {
+                 StoatAPI.channelCache.putAll(channelMap)
+ 
+                 // Cache channels in persistent local database
+-                readyFrame.channels.map {
++                if (persistReady) readyFrame.channels.map {
+                     if (it.id == null || it.name == null) {
+                         return@map
+                     }
+@@ -292,7 +385,11 @@ object RealtimeSocket {
+ 
+                 // Remove channels that are not in the ready frame
+                 val channelsThatExist = readyFrame.channels.mapNotNull { it.id }
+-                val channelsInDatabase = database.channelQueries.selectAllIds().executeAsList()
++                val channelsInDatabase = if (persistReady) {
++                    database.channelQueries.selectAllIds().executeAsList()
++                } else {
++                    emptyList()
++                }
+                 val channelsToDelete = channelsInDatabase.filter { it !in channelsThatExist }
+ 
+                 channelsToDelete.forEach {
+@@ -304,15 +401,13 @@ object RealtimeSocket {
+                     StoatAPI.channelCache.remove(it)
+                 }
+ 
+-                Logger.d { "Adding emojis to cache." }
+-                val emojiMap = readyFrame.emojis.associateBy { it.id!! }
+-                StoatAPI.emojiCache.putAll(emojiMap)
+-
+-                Logger.d { "Adding voice states to cache." }
+-                val voiceStateMap = readyFrame.voiceStates.associateBy { it.id }
+-                StoatAPI.voiceStateCache.putAll(voiceStateMap)
++                if (persistReady) {
++                    val emojiMap = readyFrame.emojis.associateBy { it.id!! }
++                    StoatAPI.emojiCache.putAll(emojiMap)
+ 
+-                Logger.d { "New voice states: ${voiceStateMap}" }
++                    val voiceStateMap = readyFrame.voiceStates.associateBy { it.id }
++                    StoatAPI.voiceStateCache.putAll(voiceStateMap)
++                }
+ 
+                 Logger.d { "Registering push notification channels." }
+                 StoatAPIHost.platform.onRealtimeHydrated()
+@@ -331,16 +426,25 @@ object RealtimeSocket {
+                     return
+                 }
+ 
+-                StoatAPI.messageCache[messageFrame.id!!] = messageFrame
++                // stoat-mod: em background não guarda toda mensagem de todos
++                // os servidores num cache sem limite (memória/GC/calor).
++                if (!StoatAPI.backgroundEconomyMode) {
++                    StoatAPI.messageCache[messageFrame.id!!] = messageFrame
++                }
+ 
+                 messageFrame.channel?.let {
+-                    if (StoatAPI.channelCache[it] == null) {
+-                        Logger.d { "Channel $it not found in cache. Ignoring." }
++                    val cachedChannel = StoatAPI.channelCache[it]
++                    if (cachedChannel == null) {
++                        // Em background emite mesmo assim: o notificador
++                        // resolve o canal e decide pelo nível de notificação.
++                        if (StoatAPI.backgroundEconomyMode) {
++                            StoatAPI.wsFrameChannel.emit(messageFrame)
++                        }
+                         return
+                     }
+ 
+                     StoatAPI.channelCache[it] =
+-                        StoatAPI.channelCache[it]!!.copy(lastMessageID = messageFrame.id)
++                        cachedChannel.copy(lastMessageID = messageFrame.id)
+ 
+                     StoatAPI.wsFrameChannel.emit(messageFrame)
+                 }
+@@ -1120,8 +1224,17 @@ object RealtimeSocket {
+             }
+ 
+             "Authenticated" -> {
+-                SyncedSettings.fetch()
+-                LoadedSettings.hydrateWithSettings(SyncedSettings)
++                // stoat-mod: reconexões em background não refazem o fetch de
++                // settings toda vez (HTTP + parse); mudanças chegam por
++                // UserSettingsUpdate. Throttle de 15 min em background.
++                val now = elapsedRealtimeMillis()
++                val due = !StoatAPI.backgroundEconomyMode ||
++                    now - lastSettingsFetchElapsed >= 15 * 60_000L
++                if (due) {
++                    lastSettingsFetchElapsed = now
++                    SyncedSettings.fetch()
++                    LoadedSettings.hydrateWithSettings(SyncedSettings)
++                }
+             }
+ 
+             else -> {
 diff --git a/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt b/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt
 index 4964a16741c54bdd3eb79ff0ff5d97805be47137..559b95f8cfa844a3f003eede76b33489408f65d7 100644
 --- a/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt
@@ -215,7 +606,7 @@ index fdf71032d8f230b73e3f37a6d4ce4c462e3bec82..835567fa286ccc2fc23ae24439e8642a
  )
 \ No newline at end of file
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
-index 9de38f4ca340826c35d846d00018250f5f6688d7..4757715b17a52c0b790bc46436fc546ada1f9da0 100644
+index a01a3b1c3dc213d1f1958ecdaf45128656a3c06c..ff4e61a5ece5337b935ed8fd31d85caa85805821 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
 @@ -76,7 +76,7 @@ import chat.stoat.core.model.data.STOAT_FILES
@@ -351,7 +742,7 @@ index 5ca377eb675a4da9f0273228793fda57fe51894b..9eb859081a8bf778869bec3e48d7fb42
          },
          trailingContent = {
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
-index 36108a509de8d4960a0ebb28ae0828843d990671..a2dce8b3d3c833b3bb65449d68b7b8abdc444a18 100644
+index d2fd7e60c6319b6b7180731310fde03ff153800c..a6f0bfde86a5a43475483b4867e1f7f23300906a 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
 @@ -138,6 +138,7 @@ import chat.stoat.composables.screens.chat.ReplyManager
@@ -362,7 +753,7 @@ index 36108a509de8d4960a0ebb28ae0828843d990671..a2dce8b3d3c833b3bb65449d68b7b8ab
  import chat.stoat.composables.skeletons.MessageSkeleton
  import chat.stoat.composables.skeletons.MessageSkeletonVariant
  import chat.stoat.composables.voice.VoiceCallBanner
-@@ -781,9 +782,17 @@ fun ChannelScreen(
+@@ -785,9 +786,17 @@ fun ChannelScreen(
      }
      // </editor-fold>
      // <editor-fold desc="Begin UI composition">
@@ -380,7 +771,7 @@ index 36108a509de8d4960a0ebb28ae0828843d990671..a2dce8b3d3c833b3bb65449d68b7b8ab
              Column {
                  AnimatedVisibility(LocalIsConnected.current) {
                      Spacer(
-@@ -953,6 +962,7 @@ fun ChannelScreen(
+@@ -957,6 +966,7 @@ fun ChannelScreen(
                  VoiceCallBanner()
              }
          }
@@ -388,7 +779,7 @@ index 36108a509de8d4960a0ebb28ae0828843d990671..a2dce8b3d3c833b3bb65449d68b7b8ab
      ) { pv ->
          CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
              if (viewModel.showGeoGate) {
-@@ -981,11 +991,10 @@ fun ChannelScreen(
+@@ -985,11 +995,10 @@ fun ChannelScreen(
                              CircularProgressIndicator(modifier = Modifier.size(48.dp))
                          }
                      } else if (ageGateUnlocked) {
@@ -404,7 +795,7 @@ index 36108a509de8d4960a0ebb28ae0828843d990671..a2dce8b3d3c833b3bb65449d68b7b8ab
                              Box(
                                  modifier = Modifier.fillMaxSize(),
                                  contentAlignment = Alignment.BottomCenter
-@@ -1282,7 +1291,8 @@ fun ChannelScreen(
+@@ -1286,7 +1295,8 @@ fun ChannelScreen(
                                                  StoatAPI.voiceStateCache[channelId]
                                                      ?.participants
                                                      ?.isNotEmpty() == true
@@ -414,7 +805,7 @@ index 36108a509de8d4960a0ebb28ae0828843d990671..a2dce8b3d3c833b3bb65449d68b7b8ab
                                                  viewModel.channel?.voice != null ||
                                                  isDmLikeWithOngoingCall) &&
                                          channelPermissions has PermissionBit.Connect
-@@ -1453,7 +1463,7 @@ fun ChannelScreen(
+@@ -1457,7 +1467,7 @@ fun ChannelScreen(
  
                                                              val started =
                                                                  viewModel.sendAttachmentMessage(
@@ -423,7 +814,7 @@ index 36108a509de8d4960a0ebb28ae0828843d990671..a2dce8b3d3c833b3bb65449d68b7b8ab
                                                                      attachment = FileArgs(
                                                                          file = file,
                                                                          filename = filename,
-@@ -1901,6 +1911,7 @@ fun ChannelScreen(
+@@ -1905,6 +1915,7 @@ fun ChannelScreen(
                                      }
                                  }
                              }
@@ -431,6 +822,60 @@ index 36108a509de8d4960a0ebb28ae0828843d990671..a2dce8b3d3c833b3bb65449d68b7b8ab
                          }
                      }
                  }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
+index 38529b025d1de35b585d83815b6812ae2c225916..bb33f7f9d81da6d3e422736402eda05599d86485 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
+@@ -34,6 +34,8 @@ import chat.stoat.shared.resources.settings_notifications_push
+ import chat.stoat.shared.resources.settings_notifications_push_description
+ import chat.stoat.shared.resources.settings_notifications_system
+ import chat.stoat.shared.resources.settings_notifications_system_description
++import chat.stoat.shared.resources.settings_notifications_closed_app
++import chat.stoat.shared.resources.settings_notifications_closed_app_description
+ import kotlinx.coroutines.launch
+ import org.jetbrains.compose.resources.stringResource
+ import org.koin.compose.viewmodel.koinViewModel
+@@ -148,6 +150,20 @@ fun NotificationsSettingsScreen(
+                     else viewModel.onEnableRequested()
+                 }
+         )
++        // stoat-mod: orientação para notificação com o app fechado
++        // (permissão + bateria sem restrição); abre as configurações do sistema.
++        CenteredListItem(
++            headlineContent = { Text(stringResource(Res.string.settings_notifications_closed_app)) },
++            supportingContent = { Text(stringResource(Res.string.settings_notifications_closed_app_description)) },
++            trailingContent = {
++                Icon(
++                    painter = StoatIcons.SystemSettings.painter(),
++                    contentDescription = null,
++                    modifier = Modifier.padding(horizontal = 16.dp)
++                )
++            },
++            modifier = Modifier.clickable { openNotificationSettings() }
++        )
+         CenteredListItem(
+             headlineContent = { Text(stringResource(Res.string.settings_notifications_system)) },
+             supportingContent = { Text(stringResource(Res.string.settings_notifications_system_description)) },
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt
+index d3cbcd0d05ba903268c09f51518ba8bdf5dae024..3a7e38feebdf5c463eae0f07f1584628ca6a8288 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt
+@@ -34,6 +34,7 @@ import chat.stoat.core.designsystem.icons.StoatIcons
+ import chat.stoat.core.designsystem.icons.painter
+ import chat.stoat.navigation.Navigator
+ import chat.stoat.navigation.Route
++import chat.stoat.mod.Mod
+ import chat.stoat.persistence.KVStorage
+ import chat.stoat.platform.InviteLinks
+ import chat.stoat.shared.resources.Res
+@@ -67,6 +68,7 @@ internal suspend fun clearCurrentSession(kvStorage: KVStorage) {
+     kvStorage.remove("selfAvatarUrl")
+     LoadedSettings.reset()
+     StoatAPI.logout()
++    Mod.onLogout?.invoke()
+ }
+ 
+ class SettingsScreenViewModel(
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt
 index a503215964ac90f5af0c6d4e1c2fa1b07849fa39..298d7ef8ed599ea28b38aad795d73526b5bf628d 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt
@@ -566,37 +1011,3 @@ index 5848ef599d1ed5465ea3349d9d912a1d9fd5927b..903e320185c61567871433257e89c2c8
      }
  }
 \ No newline at end of file
-diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
-index 38529b025d1de35b585d83815b6812ae2c225916..bb33f7f9d81da6d3e422736402eda05599d86485 100644
---- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
-+++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/NotificationsSettingsScreen.kt
-@@ -34,6 +34,8 @@ import chat.stoat.shared.resources.settings_notifications_push
- import chat.stoat.shared.resources.settings_notifications_push_description
- import chat.stoat.shared.resources.settings_notifications_system
- import chat.stoat.shared.resources.settings_notifications_system_description
-+import chat.stoat.shared.resources.settings_notifications_closed_app
-+import chat.stoat.shared.resources.settings_notifications_closed_app_description
- import kotlinx.coroutines.launch
- import org.jetbrains.compose.resources.stringResource
- import org.koin.compose.viewmodel.koinViewModel
-@@ -148,6 +150,20 @@ fun NotificationsSettingsScreen(
-                     else viewModel.onEnableRequested()
-                 }
-         )
-+        // stoat-mod: orientação para notificação com o app fechado
-+        // (permissão + bateria sem restrição); abre as configurações do sistema.
-+        CenteredListItem(
-+            headlineContent = { Text(stringResource(Res.string.settings_notifications_closed_app)) },
-+            supportingContent = { Text(stringResource(Res.string.settings_notifications_closed_app_description)) },
-+            trailingContent = {
-+                Icon(
-+                    painter = StoatIcons.SystemSettings.painter(),
-+                    contentDescription = null,
-+                    modifier = Modifier.padding(horizontal = 16.dp)
-+                )
-+            },
-+            modifier = Modifier.clickable { openNotificationSettings() }
-+        )
-         CenteredListItem(
-             headlineContent = { Text(stringResource(Res.string.settings_notifications_system)) },
-             supportingContent = { Text(stringResource(Res.string.settings_notifications_system_description)) },

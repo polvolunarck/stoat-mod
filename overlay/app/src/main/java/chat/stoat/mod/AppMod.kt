@@ -1,26 +1,26 @@
 package chat.stoat.mod
 
 import android.app.Application
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import chat.stoat.api.StoatAPI
-import chat.stoat.api.realtime.frames.receivable.ReadyFrame
 import chat.stoat.composables.voice.StreamChatLayout as ModStreamChatLayout
 import chat.stoat.services.RealtimeKeepAliveService
 import chat.stoat.voice.VoiceCallManager
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.launch
 
 object AppMod {
     fun install(app: Application) {
         Mod.ui = AppModUi
-        // stoat-mod: garante serviço de notificações ativo quando há app/processo
+        Mod.onLogout = { RealtimeKeepAliveService.stop(app) }
+        // stoat-mod (otimização): processo nascido em background (boot ou
+        // serviço) já entra em modo econômico. Antes havia também um coletor
+        // eterno de ReadyFrame só para reiniciar o serviço; o serviço é
+        // START_STICKY e tem loop de sessão próprio, então o coletor só
+        // acordava o processo a cada reconexão.
+        val started = ProcessLifecycleOwner.get().lifecycle.currentState
+            .isAtLeast(Lifecycle.State.STARTED)
+        StoatAPI.setBackgroundEconomyMode(!started)
         runCatching { RealtimeKeepAliveService.start(app) }
-        CoroutineScope(Dispatchers.IO).launch {
-            StoatAPI.wsFrameChannel.filterIsInstance<ReadyFrame>().collect {
-                runCatching { RealtimeKeepAliveService.start(app) }
-            }
-        }
     }
 }
 

@@ -26,10 +26,7 @@ import chat.stoat.BuildConfig
 import chat.stoat.R
 import chat.stoat.activities.MainActivity
 import chat.stoat.api.internals.ULID
-import chat.stoat.core.model.data.STOAT_FILES
 import chat.stoat.internals.extensions.getStringBlocking
-import chat.stoat.persistence.Database
-import chat.stoat.persistence.SqlStorage
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.channel_context_sheet_actions_mark_read
 import chat.stoat.shared.resources.message_context_sheet_actions_reply
@@ -47,12 +44,32 @@ private val MOD_LETTER_ICON_COLORS = intArrayOf(
     0xFF283593.toInt(),
 )
 
-// stoat-mod: cache LRU de 50 bitmaps (avatar/ícone) para não decodificar a cada mensagem
-private val MOD_NOTIFICATION_BITMAP_CACHE = object : LruCache<String, Bitmap>(50) {
+// stoat-mod: cache LRU de bitmaps (avatar/ícone) para não decodificar a cada mensagem
+private val MOD_NOTIFICATION_BITMAP_CACHE = object : LruCache<String, Bitmap>(32) {
     override fun sizeOf(key: String, value: Bitmap): Int = 1
 }
 
-private fun modLetterBitmap(name: String, sizePx: Int = 128): Bitmap {
+// stoat-mod (otimização): só republica o shortcut da conversa quando algo
+// visível muda; antes era um pushDynamicShortcut (binder/IPC) por mensagem.
+private val MOD_SHORTCUT_SIGNATURES = object : LinkedHashMap<String, String>(64, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+        size > 64
+}
+
+// Rótulos das ações cacheados por idioma (getStringBlocking usa runBlocking).
+@Volatile
+private var modActionLabels: Pair<String, Pair<String, String>>? = null
+
+private fun modActionLabels(): Pair<String, String> {
+    val locale = java.util.Locale.getDefault().toLanguageTag()
+    modActionLabels?.let { if (it.first == locale) return it.second }
+    val labels = getStringBlocking(Res.string.message_context_sheet_actions_reply) to
+        getStringBlocking(Res.string.channel_context_sheet_actions_mark_read)
+    modActionLabels = locale to labels
+    return labels
+}
+
+private fun modLetterBitmap(name: String, sizePx: Int = 96): Bitmap {
     val letter = name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     val color = MOD_LETTER_ICON_COLORS[abs(name.hashCode()) % MOD_LETTER_ICON_COLORS.size]
     val bitmap = createBitmap(sizePx, sizePx)
@@ -78,53 +95,39 @@ internal fun postMessageNotification(
     authorName: String,
     body: String,
     image: String?,
+    channelName: String,
+    isGroupConversation: Boolean,
+    conversationIconUrl: String?,
+    conversationFallbackName: String,
 ) {
-    val db = Database(SqlStorage.driver)
+    // stoat-mod (otimização): permissão primeiro; sem ela, zero trabalho.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ActivityCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.POST_NOTIFICATIONS,
+        ) != PackageManager.PERMISSION_GRANTED
+    ) {
+        return
+    }
     val messageTimestamp = ULID.asTimestamp(messageId)
 
     fun loadBitmap(url: String): Bitmap =
         MOD_NOTIFICATION_BITMAP_CACHE.get(url)
             ?: Glide.with(context).asBitmap().load(url)
-                // stoat-mod: decodifica no máximo 128 px e guarda no cache LRU
-                .override(128, 128).circleCrop().submit().get()
+                // 96px basta para avatar/ícone de notificação (era 128px:
+                // ~44% menos pixels para decodificar/manipular).
+                .override(96, 96).circleCrop().submit().get()
                 .also { MOD_NOTIFICATION_BITMAP_CACHE.put(url, it) }
 
     fun letterBitmap(name: String): Bitmap =
         MOD_NOTIFICATION_BITMAP_CACHE.get("letter:$name")
             ?: modLetterBitmap(name).also { MOD_NOTIFICATION_BITMAP_CACHE.put("letter:$name", it) }
 
-    fun formatChannelName(type: String, name: String?, serverId: String?): String {
-        val serverPrefix = serverId?.let { sid ->
-            db.serverQueries.findById(sid).executeAsOneOrNull()?.name
-        }
-        val base = when (type) {
-            "DirectMessage" -> authorName
-            "TextChannel" -> "#${name ?: "channel"}"
-            else -> name ?: authorName
-        }
-        return if (serverPrefix != null && type != "DirectMessage") "$serverPrefix · $base" else base
-    }
-
-    val dbChannel = db.channelQueries.findById(channelId).executeAsOneOrNull()
-    val channelName = dbChannel?.let {
-        formatChannelName(it.channelType, it.name, it.server)
-    } ?: authorName
-
-    val authorBitmap = image?.let { runCatching { loadBitmap(it) }.getOrNull() } ?: letterBitmap(authorName)
-    val conversationBitmap: Bitmap = when (dbChannel?.channelType) {
-        "TextChannel", "VoiceChannel" -> {
-            val serverId = dbChannel.server
-            val iconUrl = serverId?.let { sid ->
-                db.serverQueries.findById(sid).executeAsOneOrNull()?.iconId?.let { id -> "$STOAT_FILES/icons/$id" }
-            }
-            iconUrl?.let { runCatching { loadBitmap(it) }.getOrNull() } ?: letterBitmap(dbChannel.server ?: channelName)
-        }
-        "Group" -> {
-            val iconUrl = dbChannel.iconId?.let { "$STOAT_FILES/icons/$it" }
-            iconUrl?.let { runCatching { loadBitmap(it) }.getOrNull() } ?: letterBitmap(dbChannel.name ?: channelName)
-        }
-        else -> authorBitmap
-    }
+    val authorBitmap = image?.let { runCatching { loadBitmap(it) }.getOrNull() }
+        ?: letterBitmap(authorName)
+    val conversationBitmap: Bitmap = conversationIconUrl
+        ?.let { runCatching { loadBitmap(it) }.getOrNull() }
+        ?: letterBitmap(conversationFallbackName)
 
     val authorPerson = Person.Builder()
         .setBot(false)
@@ -147,15 +150,24 @@ internal fun postMessageNotification(
         .setLongLived(true)
         .setPerson(authorPerson)
         .build()
-    ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+    val shortcutSignature =
+        "$channelName|$authorId|$authorName|${conversationIconUrl ?: conversationFallbackName}|${image ?: ""}"
+    val shortcutChanged = synchronized(MOD_SHORTCUT_SIGNATURES) {
+        val previous = MOD_SHORTCUT_SIGNATURES.put(channelId, shortcutSignature)
+        previous != shortcutSignature
+    }
+    if (shortcutChanged) {
+        ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
+    }
 
+    val (replyLabel, markReadLabel) = modActionLabels()
     val remoteInput = RemoteInput.Builder("content")
-        .setLabel(getStringBlocking(Res.string.message_context_sheet_actions_reply))
+        .setLabel(replyLabel)
         .build()
     val replyIntent = Intent(context, ReplyReceiver::class.java).apply { putExtra("channelId", channelId) }
     val replyAction = NotificationCompat.Action.Builder(
         R.drawable.ic_reply_24dp,
-        getStringBlocking(Res.string.message_context_sheet_actions_reply),
+        replyLabel,
         PendingIntent.getBroadcast(context, channelId.hashCode(), replyIntent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     ).addRemoteInput(remoteInput).build()
 
@@ -165,7 +177,7 @@ internal fun postMessageNotification(
     }
     val markAsReadAction = NotificationCompat.Action.Builder(
         R.drawable.ic_mark_chat_read_24dp,
-        getStringBlocking(Res.string.channel_context_sheet_actions_mark_read),
+        markReadLabel,
         PendingIntent.getBroadcast(context, channelId.hashCode() xor 1, markAsReadIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     ).build()
 
@@ -184,7 +196,7 @@ internal fun postMessageNotification(
 
     val selfPerson = Person.Builder().setName("Me").build()
     val messagingStyle = (existingStyle ?: NotificationCompat.MessagingStyle(selfPerson))
-        .setGroupConversation(dbChannel?.channelType != "DirectMessage")
+        .setGroupConversation(isGroupConversation)
         .setConversationTitle(channelName)
         .addMessage(body, messageTimestamp, authorPerson)
 
@@ -217,8 +229,5 @@ internal fun postMessageNotification(
         builder.setBubbleMetadata(bubbleMetadata)
     }
 
-    if (ActivityCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-        return
-    }
     NotificationManagerCompat.from(context).notify(channelId, NotificationID.NEW_MESSAGE, builder.build())
 }

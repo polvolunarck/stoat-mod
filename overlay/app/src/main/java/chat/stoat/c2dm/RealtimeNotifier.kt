@@ -1,6 +1,10 @@
 package chat.stoat.c2dm
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.SystemClock
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import chat.stoat.api.StoatAPI
@@ -16,6 +20,11 @@ object RealtimeNotifier {
     // um eventual push FCM não podem notificar a mesma mensagem 2x).
     private val seenMessageIds = object : LinkedHashSet<String>() {}
     private const val MAX_SEEN = 200
+
+    // stoat-mod (otimização): canal desconhecido não refaz fetch HTTP a cada
+    // mensagem; tenta de novo só após 10 min.
+    private val unknownChannelAt = HashMap<String, Long>()
+    private const val UNKNOWN_CHANNEL_RETRY_MS = 600_000L
 
     private fun alreadySeen(messageId: String): Boolean = synchronized(seenMessageIds) {
         if (!seenMessageIds.add(messageId)) {
@@ -39,6 +48,15 @@ object RealtimeNotifier {
             val selfId = StoatAPI.selfId ?: return
             if (authorId == selfId) return
             if (alreadySeen(messageId)) return
+            // Sem permissão, não gasta fetch/bitmap/shortcut à toa.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ActivityCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.POST_NOTIFICATIONS,
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
             val appState = ProcessLifecycleOwner.get().lifecycle.currentState
             if (appState.isAtLeast(Lifecycle.State.RESUMED) && Mod.activeChannelId == channelId) {
                 return
@@ -46,9 +64,23 @@ object RealtimeNotifier {
             // Após boot/processo morto o cache pode não ter o canal; sem
             // servidor/tipo o nível "todas as mensagens" do servidor era
             // ignorado. Busca o canal uma vez nesses casos.
-            val channel = StoatAPI.channelCache[channelId]
-                ?: runCatching { fetchSingleChannel(channelId) }.getOrNull()
-                    ?.also { StoatAPI.channelCache[channelId] = it }
+            val channel = StoatAPI.channelCache[channelId] ?: run {
+                val now = SystemClock.elapsedRealtime()
+                val lastMiss = synchronized(unknownChannelAt) { unknownChannelAt[channelId] }
+                if (lastMiss != null && now - lastMiss < UNKNOWN_CHANNEL_RETRY_MS) {
+                    null
+                } else {
+                    runCatching { fetchSingleChannel(channelId) }.getOrNull()
+                        ?.also { StoatAPI.channelCache[channelId] = it }
+                        ?: run {
+                            synchronized(unknownChannelAt) {
+                                if (unknownChannelAt.size > 64) unknownChannelAt.clear()
+                                unknownChannelAt[channelId] = now
+                            }
+                            null
+                        }
+                }
+            }
             val serverId = channel?.server
             val isDmOrGroup = channel?.channelType == ChannelType.DirectMessage ||
                 channel?.channelType == ChannelType.Group
@@ -64,6 +96,27 @@ object RealtimeNotifier {
             val body = frame.content?.takeIf { it.isNotBlank() }
                 ?: if (frame.attachments?.isNotEmpty() == true) "(attachment)" else "(message)"
             val image = authorUser?.avatar?.id?.let { "https://cdn.revoltusercontent.com/avatars/$it" }
+            // stoat-mod (otimização): nome/ícone vêm dos caches em memória;
+            // a notificação não abre mais o banco por mensagem.
+            val server = serverId?.let { StoatAPI.serverCache[it] }
+            val channelName = when (channel?.channelType) {
+                ChannelType.DirectMessage -> authorName
+                ChannelType.TextChannel -> "#${channel.name ?: "channel"}"
+                else -> channel?.name ?: authorName
+            }.let { base ->
+                if (server?.name != null && channel?.channelType != ChannelType.DirectMessage) {
+                    "${server.name} · $base"
+                } else {
+                    base
+                }
+            }
+            val conversationIconUrl = when (channel?.channelType) {
+                ChannelType.TextChannel, ChannelType.VoiceChannel ->
+                    server?.icon?.id?.let { "https://cdn.revoltusercontent.com/icons/$it" }
+                ChannelType.Group ->
+                    channel.icon?.id?.let { "https://cdn.revoltusercontent.com/icons/$it" }
+                else -> image
+            }
             postMessageNotification(
                 context = context,
                 channelId = channelId,
@@ -72,6 +125,10 @@ object RealtimeNotifier {
                 authorName = authorName,
                 body = body,
                 image = image,
+                channelName = channelName,
+                isGroupConversation = channel?.channelType != ChannelType.DirectMessage,
+                conversationIconUrl = conversationIconUrl,
+                conversationFallbackName = server?.name ?: channelName,
             )
         } catch (t: Throwable) {
             Logger.withTag("RealtimeNotifier").w { "notify failed: ${t.message}" }

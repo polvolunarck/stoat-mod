@@ -6,6 +6,10 @@ import androidx.compose.ui.Modifier
 object Mod {
     var activeChannelId: String? = null // canal aberto na tela
     var ui: ModUi = NoModUi
+
+    // stoat-mod: para o serviço de notificação na hora do logout
+    // (sem depender do watchdog acordar).
+    var onLogout: (() -> Unit)? = null
 }
 
 interface ModUi {

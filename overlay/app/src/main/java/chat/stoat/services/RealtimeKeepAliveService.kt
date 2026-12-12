@@ -62,6 +62,13 @@ class RealtimeKeepAliveService : Service() {
     private var frameJob: Job? = null
     private var sessionJob: Job? = null
 
+    // stoat-mod (otimização): reusar instâncias e cachear a notificação do
+    // serviço; antes cada onStartCommand reconstruía tudo com runBlocking.
+    private val kvStorage by lazy { KVStorage(this) }
+    private var cachedNotification: Notification? = null
+    private var cachedTitle: String? = null
+    private var cachedText: String? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -126,7 +133,7 @@ class RealtimeKeepAliveService : Service() {
             var backoffMs = INITIAL_BACKOFF_MS
             while (isActive) {
                 val savedToken = runCatching {
-                    KVStorage(this@RealtimeKeepAliveService).get("sessionToken")
+                    kvStorage.get("sessionToken")
                 }.getOrNull()
                 if (savedToken.isNullOrEmpty()) {
                     // Logout (ou nunca logou): não há o que notificar.
@@ -166,6 +173,9 @@ class RealtimeKeepAliveService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
+            if (channelRegistered && nm.getNotificationChannel(CHANNEL_ID) != null) {
+                return
+            }
             if (nm.getNotificationChannel(CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
@@ -178,18 +188,25 @@ class RealtimeKeepAliveService : Service() {
                 }
                 nm.createNotificationChannel(channel)
             }
+            channelRegistered = true
         }
     }
 
     private fun getStringSync(res: org.jetbrains.compose.resources.StringResource): String {
-        return try {
+        // Cache por recurso: getString com runBlocking só na primeira vez.
+        val cached = stringCache[res]
+        if (cached != null) return cached
+        val value = try {
             kotlinx.coroutines.runBlocking { getString(res) }
         } catch (_: Throwable) {
             "Stoat"
         }
+        stringCache[res] = value
+        return value
     }
 
     private fun buildNotification(): Notification {
+        cachedNotification?.let { return it }
         val openApp = PendingIntent.getActivity(
             this,
             0,
@@ -198,14 +215,19 @@ class RealtimeKeepAliveService : Service() {
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val title = cachedTitle
+            ?: getStringSync(Res.string.keepalive_notification_title).also { cachedTitle = it }
+        val text = cachedText
+            ?: getStringSync(Res.string.keepalive_notification_text).also { cachedText = it }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stoat_24dp)
-            .setContentTitle(getStringSync(Res.string.keepalive_notification_title))
-            .setContentText(getStringSync(Res.string.keepalive_notification_text))
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .build()
+            .also { cachedNotification = it }
     }
 
     companion object {
@@ -214,7 +236,17 @@ class RealtimeKeepAliveService : Service() {
         private const val NOTIF_ID = 9101
         private const val INITIAL_BACKOFF_MS = 5_000L
         private const val MAX_BACKOFF_MS = 300_000L
-        private const val WATCHDOG_INTERVAL_MS = 60_000L
+        // stoat-mod (otimização): watchdog de 60s -> 5min (60 -> 12
+        // acordadas/hora lendo DataStore). Quem reconecta o socket é o loop
+        // do StoatAPI; o watchdog só confere token/logout e socket morto.
+        // Logout para na hora via Mod.onLogout.
+        private const val WATCHDOG_INTERVAL_MS = 300_000L
+
+        @Volatile
+        private var channelRegistered = false
+
+        private val stringCache =
+            java.util.concurrent.ConcurrentHashMap<org.jetbrains.compose.resources.StringResource, String>()
         private const val RESTART_DELAY_MS = 2_000L
 
         /**
