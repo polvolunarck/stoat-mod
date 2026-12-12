@@ -1,9 +1,10 @@
 // stoat-mod push relay — relay cego de Web Push -> FCM.
 //
-// O Stoat manda Web Push criptografado (RFC 8291) para o endpoint único
+// O Stoat manda Web Push criptografado para o endpoint único
 // do aparelho; este Worker guarda o pacote FECHADO por pouco tempo e
 // acorda o app via FCM só com um id. Quem descriptografa é o app, com a
-// chave privada que nunca sai do aparelho. O relay não conhece senha,
+// chave privada que nunca sai do aparelho (aesgcm do pushd oficial
+// hoje, aes128gcm/RFC 8291 também aceito). O relay não conhece senha,
 // sessão nem conteúdo de ninguém.
 //
 // Storage: Workers KV (binding RELAY_KV). Escolha: TTL nativo por chave
@@ -216,6 +217,12 @@ export async function handleRequest(request, env, now = Date.now()) {
       "content-encoding": request.headers.get("content-encoding"),
       ttl: request.headers.get("ttl"),
       urgency: request.headers.get("urgency"),
+      // aesgcm (draft-ietf-webpush-encryption, o que o pushd oficial
+      // usa hoje): salt e chave efêmera vêm nestes headers, não no
+      // corpo — sem guardá-los o pacote é indescriptografável.
+      // São valores públicos do pacote (salt + chave pública efêmera).
+      encryption: request.headers.get("encryption"),
+      "crypto-key": request.headers.get("crypto-key"),
       // Authorization (VAPID) não é guardado: é credencial do servidor
       // e o app não precisa dele para descriptografar.
       hasVapid: Boolean(request.headers.get("authorization")),
@@ -239,8 +246,10 @@ export async function handleRequest(request, env, now = Date.now()) {
       try {
         await sendFcmWake(env, device.fcmToken, packetId, now);
         wake = "sent";
-      } catch {
+      } catch (err) {
         wake = "failed"; // pacote fica guardado; app busca ao abrir
+        // Só o status/motivo, nunca token nem segredo (wrangler tail).
+        console.error("fcm wake failed:", err?.message ?? "unknown");
       }
     }
     return json(201, { packetId, wake });

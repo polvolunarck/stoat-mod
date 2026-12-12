@@ -119,7 +119,9 @@ internal fun postMessageNotification(
     ) {
         return
     }
-    val messageTimestamp = ULID.asTimestamp(messageId)
+    // Payload enxuto do relay pode não trazer id ULID de mensagem.
+    val messageTimestamp = runCatching { ULID.asTimestamp(messageId) }
+        .getOrDefault(System.currentTimeMillis())
 
     fun loadBitmap(url: String): Bitmap? =
         MOD_NOTIFICATION_BITMAP_CACHE.get(url)

@@ -97,6 +97,9 @@ object AppMod {
                         if (!PushRelay.preferKeepAlive(app)) {
                             RealtimeKeepAliveService.stop(app)
                         }
+                        // Pacote guardado sem wake (FCM falhou/app morto)
+                        // é processado ao abrir/logar, não só no wake.
+                        PushRelay.handleWake(app)
                         return@launch
                     }
                 }

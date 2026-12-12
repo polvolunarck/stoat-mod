@@ -204,3 +204,31 @@ test("rate limit de registro", async () => {
   }
   assert.equal(last.status, 429);
 });
+
+test("push aesgcm: headers Encryption/Crypto-Key preservados ponta a ponta, sem Authorization", async () => {
+  const { call, wakes } = setup();
+  const dev = await register(call);
+  const encryption = 'salt="lngarbyKfMoi9Z75xYXmkg"';
+  const cryptoKey = 'dh="BNoRDbb84JGm8g5Z5CFxurSqsXWJ11ItfXEWYVLE85Y7CYkDjXsIEc4aqxYaQ1G8BqkXCJ6DPpDrWtdWj_mugHU";p256ecdsa="chave-vapid-publica"';
+  const pushRes = await call(new URL(dev.endpoint).pathname, {
+    method: "POST",
+    headers: {
+      "content-encoding": "aesgcm", ttl: "2419200",
+      encryption, "crypto-key": cryptoKey,
+      authorization: "vapid t=jwt-secreto-do-servidor, k=chave",
+    },
+    body: new Uint8Array(1680),
+  });
+  assert.equal(pushRes.status, 201);
+  assert.equal((await pushRes.json()).wake, "sent");
+  assert.equal(wakes.length, 1);
+  const { packets } = await (await call(`/v1/packets/${dev.deviceId}`, {
+    headers: { "x-device-secret": dev.deviceSecret },
+  })).json();
+  assert.equal(packets.length, 1);
+  assert.equal(packets[0].headers["content-encoding"], "aesgcm");
+  assert.equal(packets[0].headers.encryption, encryption);
+  assert.equal(packets[0].headers["crypto-key"], cryptoKey);
+  assert.equal(packets[0].headers.hasVapid, true);
+  assert.ok(!JSON.stringify(packets).includes("jwt-secreto-do-servidor"));
+});

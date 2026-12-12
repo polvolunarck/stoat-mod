@@ -1,11 +1,22 @@
 package chat.stoat.mod
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,7 +25,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import chat.stoat.core.designsystem.components.CenteredListItem
 import chat.stoat.shared.resources.Res
@@ -47,16 +61,46 @@ fun PushRelaySettingsSection() {
         supportingContent = {
             Column {
                 Text(stringResource(Res.string.mod_relay_description))
-                Text(
-                    stringResource(
-                        when (status) {
-                            "active" -> Res.string.mod_relay_status_active
-                            "no_permission" -> Res.string.mod_relay_status_no_permission
-                            "pending" -> Res.string.mod_relay_status_pending
-                            else -> Res.string.mod_relay_status_unconfigured
-                        },
-                    ),
-                )
+                // Cartão de estado: verde = ativo, vermelho = desativado/
+                // não confirmado, âmbar = registrando/aguardando. O texto
+                // continua dizendo o estado (não depende só da cor) e as
+                // cores têm variante clara p/ tema escuro.
+                val dark = isSystemInDarkTheme()
+                val statusColor = when (status) {
+                    "active" -> if (dark) Color(0xFF81C784) else Color(0xFF2E7D32)
+                    "pending", "no_permission" ->
+                        if (dark) Color(0xFFFFCC80) else Color(0xFFEF6C00)
+                    else -> if (dark) Color(0xFFEF9A9A) else Color(0xFFC62828)
+                }
+                Surface(
+                    color = statusColor.copy(alpha = if (dark) 0.18f else 0.12f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Box(
+                            Modifier.size(10.dp)
+                                .background(statusColor, CircleShape),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            stringResource(
+                                when (status) {
+                                    "active" -> Res.string.mod_relay_status_active
+                                    "no_permission" -> Res.string.mod_relay_status_no_permission
+                                    "pending" -> Res.string.mod_relay_status_pending
+                                    else -> Res.string.mod_relay_status_unconfigured
+                                },
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },

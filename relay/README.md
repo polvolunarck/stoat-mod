@@ -3,12 +3,21 @@
 Relay cego Web Push → FCM para notificação sem o app executando em
 segundo plano, para qualquer conta: cada aparelho registra o próprio
 endpoint na própria sessão do Stoat. O relay guarda só o pacote
-criptografado (RFC 8291) por minutos e acorda o app via FCM com um id;
-a descriptografia é no aparelho. Sem senha/sessão de ninguém aqui.
+criptografado por minutos e acorda o app via FCM com um id; a
+descriptografia é no aparelho. Sem senha/sessão de ninguém aqui.
+
+**Codificação do pushd oficial:** hoje ele usa o `aesgcm` antigo
+(draft-ietf-webpush-encryption), não o `aes128gcm` (RFC 8291) — salt e
+chave efêmera vêm nos headers `Encryption`/`Crypto-Key`, então o relay
+guarda e devolve esses headers junto do pacote (são públicos; o
+`Authorization` VAPID nunca é guardado). O app descriptografa os dois
+formatos e aceita o payload completo antigo e o enxuto novo. Pacote
+`aesgcm` guardado antes dessa correção, sem os headers, não é
+recuperável e expira pelo TTL.
 
 Storage: Workers KV (TTL nativo por pacote, sem schema; D1 não é
 necessário). Testes locais sem conta Cloudflare: `npm test`
-(storage e FCM mockados, 11 testes incl. vetor RFC 8291 §5).
+(storage e FCM mockados, 13 testes incl. vetores RFC 8291 §5 e draft-04 §5).
 
 ## Deploy (conta do usuário)
 

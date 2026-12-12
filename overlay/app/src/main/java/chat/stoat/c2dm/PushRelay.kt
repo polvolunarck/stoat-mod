@@ -44,8 +44,10 @@ import org.json.JSONObject
  * a privada nunca sai do aparelho (guardada cifrada com chave do
  * AndroidKeyStore). O app registra o token FCM no relay, recebe um
  * endpoint único e inscreve esse endpoint na própria sessão do Stoat
- * (POST /push/subscribe). O Stoat manda Web Push criptografado
- * (RFC 8291 aes128gcm) ao relay, que guarda o pacote fechado e acorda
+ * (POST /push/subscribe). O Stoat manda Web Push criptografado ao
+ * relay (o pushd oficial usa hoje o aesgcm antigo do
+ * draft-ietf-webpush-encryption; aes128gcm/RFC 8291 também é aceito),
+ * que guarda o pacote fechado e acorda
  * o app via FCM só com um id; aqui buscamos, descriptografamos
  * localmente e notificamos. O relay não vê senha, sessão nem conteúdo.
  *
@@ -334,7 +336,7 @@ object PushRelay {
         if (rotate) rotateKeys(context)
     }
 
-    // --- descriptografia RFC 8291 (aes128gcm, RFC 8188) ---
+    // --- descriptografia Web Push (aesgcm draft + aes128gcm RFC 8291) ---
     private fun hkdfExpand(prk: ByteArray, info: ByteArray, length: Int): ByteArray {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(prk, "HmacSHA256"))
@@ -347,6 +349,107 @@ object PushRelay {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(key, "HmacSHA256"))
         return mac.doFinal(data)
+    }
+
+    private fun ecdhSecret(privatePkcs8: ByteArray, senderPoint: ByteArray): ByteArray {
+        val keyFactory = KeyFactory.getInstance("EC")
+        val privateKey = keyFactory.generatePrivate(PKCS8EncodedKeySpec(privatePkcs8))
+        // Reconstrói a pública do remetente via X.509 sintético P-256.
+        val senderPublic = keyFactory.generatePublic(
+            X509EncodedKeySpec(X509_P256_PREFIX + senderPoint),
+        )
+        val agreement = KeyAgreement.getInstance("ECDH")
+        agreement.init(privateKey)
+        agreement.doPhase(senderPublic, true)
+        return agreement.generateSecret()
+    }
+
+    /** Parâmetro de header tipo `salt="...";rs=4096` / `dh="...";p256ecdsa="..."`. */
+    private fun headerParam(header: String?, name: String): String? {
+        if (header.isNullOrBlank()) return null
+        for (part in header.split(';')) {
+            val eq = part.indexOf('=')
+            if (eq < 0) continue
+            if (part.substring(0, eq).trim().equals(name, ignoreCase = true)) {
+                return part.substring(eq + 1).trim().trim('"')
+            }
+        }
+        return null
+    }
+
+    /**
+     * Descriptografa um pacote do relay escolhendo pela codificação:
+     * aesgcm (draft-ietf-webpush-encryption, pushd oficial hoje; salt e
+     * chave efêmera nos headers Encryption/Crypto-Key) ou aes128gcm
+     * (RFC 8291; salt/chave no corpo). Sem headers, aesgcm falha —
+     * pacote antigo guardado antes da correção não é recuperável.
+     */
+    internal fun decryptPacket(
+        body: ByteArray,
+        headers: JSONObject?,
+        privatePkcs8: ByteArray,
+        publicPoint: ByteArray,
+        authSecret: ByteArray,
+    ): ByteArray =
+        when (headers?.optString("content-encoding")?.lowercase()) {
+            "aesgcm" -> decryptAesGcm(
+                body,
+                salt = b64uDecode(
+                    headerParam(headers.optString("encryption"), "salt")
+                        ?: error("aesgcm sem salt"),
+                ),
+                senderPoint = b64uDecode(
+                    headerParam(headers.optString("crypto-key"), "dh")
+                        ?: error("aesgcm sem dh"),
+                ),
+                privatePkcs8, publicPoint, authSecret,
+            )
+            else -> decryptWebPush(body, privatePkcs8, publicPoint, authSecret)
+        }
+
+    /**
+     * aesgcm do draft-ietf-webpush-encryption-04: HKDF com o segredo
+     * auth ("Content-Encoding: auth"), contexto "P-256" com as duas
+     * chaves públicas, AES-128-GCM registro único e padding com
+     * comprimento de 2 bytes. Vetor do draft §5 ("I am the walrus")
+     * conferido em teste local (mesmos passos, relay/test/).
+     */
+    internal fun decryptAesGcm(
+        body: ByteArray,
+        salt: ByteArray,
+        senderPoint: ByteArray,
+        privatePkcs8: ByteArray,
+        publicPoint: ByteArray,
+        authSecret: ByteArray,
+    ): ByteArray {
+        require(salt.size == 16 && senderPoint.size == 65) { "salt/dh inesperado" }
+        require(body.size > 16) { "corpo curto demais" }
+        val prkCombine = hmac(authSecret, ecdhSecret(privatePkcs8, senderPoint))
+        val ikm = hkdfExpand(
+            prkCombine,
+            "Content-Encoding: auth".toByteArray(Charsets.UTF_8) + byteArrayOf(0), 32,
+        )
+        val context = "P-256".toByteArray(Charsets.UTF_8) + byteArrayOf(0) +
+            byteArrayOf(0, publicPoint.size.toByte()) + publicPoint +
+            byteArrayOf(0, senderPoint.size.toByte()) + senderPoint
+        val prk = hmac(salt, ikm)
+        val cek = hkdfExpand(
+            prk,
+            "Content-Encoding: aesgcm".toByteArray(Charsets.UTF_8) + byteArrayOf(0) + context,
+            16,
+        )
+        val nonce = hkdfExpand(
+            prk,
+            "Content-Encoding: nonce".toByteArray(Charsets.UTF_8) + byteArrayOf(0) + context,
+            12,
+        )
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(cek, "AES"), GCMParameterSpec(128, nonce))
+        val padded = cipher.doFinal(body)
+        require(padded.size >= 2) { "padding ausente" }
+        val padLen = ((padded[0].toInt() and 0xff) shl 8) or (padded[1].toInt() and 0xff)
+        require(2 + padLen <= padded.size) { "padding inválido" }
+        return padded.copyOfRange(2 + padLen, padded.size)
     }
 
     /**
@@ -369,16 +472,7 @@ object PushRelay {
         require(idLen == 65 && body.size > 21 + idLen) { "keyid inesperado" }
         val senderPoint = body.copyOfRange(21, 21 + idLen)
 
-        val keyFactory = KeyFactory.getInstance("EC")
-        val privateKey = keyFactory.generatePrivate(PKCS8EncodedKeySpec(privatePkcs8))
-        // Reconstrói a pública do remetente via X.509 sintético P-256.
-        val senderPublic = keyFactory.generatePublic(
-            X509EncodedKeySpec(X509_P256_PREFIX + senderPoint),
-        )
-        val agreement = KeyAgreement.getInstance("ECDH")
-        agreement.init(privateKey)
-        agreement.doPhase(senderPublic, true)
-        val ecdhSecret = agreement.generateSecret()
+        val ecdhSecret = ecdhSecret(privatePkcs8, senderPoint)
 
         val prkKey = hmac(authSecret, ecdhSecret)
         val info = "WebPush: info".toByteArray(Charsets.UTF_8) +
@@ -429,9 +523,15 @@ object PushRelay {
         0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
     )
 
+    private enum class NotifyResult { POSTED, HANDLED, FAILED }
+
     /**
-     * Wake do relay: busca pacotes, descriptografa, notifica (dedupe
-     * contra o websocket via RealtimeNotifier) e confirma (ack).
+     * Wake do relay (e abertura do app): busca pacotes, descriptografa,
+     * notifica (dedupe contra o websocket via RealtimeNotifier) e só
+     * então confirma (ack). Pacote que falhou ao descriptografar ou
+     * notificar NÃO é ackado: fica no relay para o próximo wake/abertura
+     * (expira pelo TTL de 1h se for irrecuperável, como os pacotes
+     * aesgcm guardados antes de o relay preservar os headers).
      * Retorna quantas notificações postou.
      */
     suspend fun handleWake(context: Context): Int {
@@ -452,17 +552,24 @@ object PushRelay {
             for (i in 0 until packets.length()) {
                 val packet = packets.getJSONObject(i)
                 val packetId = packet.optString("packetId")
+                val headers = packet.optJSONObject("headers")
                 val plain = runCatching {
-                    decryptWebPush(
-                        b64uDecode(packet.getString("body")),
+                    decryptPacket(
+                        b64uDecode(packet.getString("body")), headers,
                         keys.privatePkcs8, keys.publicPoint, keys.authSecret,
                     )
-                }.getOrNull()
-                // Pacote ilegível não volta: ack mesmo assim para não
-                // travar a fila (ex.: chave rotacionada depois do envio).
+                }.onFailure {
+                    Logger.withTag(TAG).w {
+                        "pacote ${headers?.optString("content-encoding")} não descriptografou; " +
+                            "sem ack, tenta no próximo wake"
+                    }
+                }.getOrNull() ?: continue
+                val result = runCatching {
+                    notifyFromPayload(context, String(plain, Charsets.UTF_8))
+                }.getOrDefault(NotifyResult.FAILED)
+                if (result == NotifyResult.FAILED) continue
                 if (packetId.isNotEmpty()) ackIds.put(packetId)
-                if (plain == null) continue
-                if (notifyFromPayload(context, String(plain, Charsets.UTF_8))) posted++
+                if (result == NotifyResult.POSTED) posted++
             }
             if (ackIds.length() > 0) {
                 runCatching {
@@ -476,39 +583,85 @@ object PushRelay {
         }
     }
 
-    private suspend fun notifyFromPayload(context: Context, payload: String): Boolean {
-        val data = runCatching { JSONObject(payload) }.getOrNull() ?: return false
-        if (data.optString("type") != "push.message") return false
-        val messageId = data.optString("message").takeIf { it.isNotEmpty() } ?: return false
-        val channelId = data.optString("channel").takeIf { it.isNotEmpty() } ?: return false
-        val authorId = data.optString("author").takeIf { it.isNotEmpty() } ?: return false
-        if (authorId == StoatAPI.selfId) return false
+    /**
+     * Formatos de payload aceitos (o pushd mudou com o tempo):
+     * - FCM-like: {type:"push.message", author, channel, message,
+     *   author_name, body, image}
+     * - Web Push antigo (aesgcm, PushNotification completo):
+     *   {author:<nome>, icon, image?, body, tag, timestamp, url,
+     *    message:{_id, channel, author, mentions?},
+     *    channel:{channel_type, _id, name?, server?}}
+     * - Web Push novo enxuto (aes128gcm): igual, sem message e com
+     *   channel:{channel_type, name?}; canal vem do tag.
+     * Outros tipos (pedido de amizade etc.) são consumidos sem
+     * notificar, como no caminho FCM atual.
+     */
+    private suspend fun notifyFromPayload(context: Context, payload: String): NotifyResult {
+        val data = runCatching { JSONObject(payload) }.getOrNull()
+            ?: return NotifyResult.FAILED
+        val message = data.optJSONObject("message")
+        val channelObj = data.optJSONObject("channel")
+        val isFcmShape = data.optString("type") == "push.message"
+        if (!isFcmShape && message == null && data.optString("tag").isEmpty()) {
+            return NotifyResult.HANDLED
+        }
+        val messageId = when {
+            isFcmShape -> data.optString("message")
+            message != null -> message.optString("_id")
+            // Enxuto sem id de mensagem: chave estável p/ dedupe.
+            else -> "relay-${data.optString("tag")}-${data.optLong("timestamp")}"
+        }.takeIf { it.isNotEmpty() } ?: return NotifyResult.FAILED
+        val channelId = when {
+            isFcmShape -> data.optString("channel")
+            message != null -> message.optString("channel")
+            else -> data.optString("tag")
+        }.takeIf { it.isNotEmpty() }
+            ?: channelObj?.optString("_id")?.takeIf { it.isNotEmpty() }
+            ?: return NotifyResult.FAILED
+        val authorId = when {
+            isFcmShape -> data.optString("author")
+            message != null -> message.optString("author")
+            else -> ""
+        }.ifEmpty { "relay-author" }
+        if (authorId == StoatAPI.selfId) return NotifyResult.HANDLED
         // Dedupe compartilhado com o websocket: quem chegar primeiro notifica.
-        if (!RealtimeNotifier.markSeenIfNew(messageId)) return false
-        val authorName = data.optString("author_name").ifEmpty { "Unknown" }
+        if (!RealtimeNotifier.markSeenIfNew(messageId)) return NotifyResult.HANDLED
+        val authorName = message?.optJSONObject("masquerade")?.optString("name")
+            ?.takeIf { it.isNotEmpty() }
+            ?: data.optString("author_name").takeIf { it.isNotEmpty() }
+            ?: data.optString("author").takeIf { it.isNotEmpty() && !isFcmShape }
+            ?: "Unknown"
         val body = data.optString("body").ifEmpty { "(message)" }
-        val image = data.optString("image").takeIf { it.isNotEmpty() }
+        // icon = avatar do autor; image = anexo (no FCM, image é o avatar).
+        val avatar = data.optString("icon").takeIf { it.isNotEmpty() }
+            ?: data.optString("image").takeIf { it.isNotEmpty() }
         val channel = StoatAPI.channelCache[channelId]
-        val server = channel?.server?.let { StoatAPI.serverCache[it] }
-        val channelName = when (channel?.channelType) {
-            ChannelType.DirectMessage -> authorName
-            ChannelType.TextChannel -> "#${channel.name ?: "channel"}"
-                .let { if (server?.name != null) "${server.name} · $it" else it }
-            else -> channel?.name ?: authorName
+        val serverId = channel?.server
+            ?: channelObj?.optString("server")?.takeIf { it.isNotEmpty() }
+        val server = serverId?.let { StoatAPI.serverCache[it] }
+        val payloadChannelName = channelObj?.optString("name")?.takeIf { it.isNotEmpty() }
+        val channelType = channelObj?.optString("channel_type")
+        val isDirectMessage = channel?.channelType == ChannelType.DirectMessage ||
+            channelType == "DirectMessage"
+        val channelName = when {
+            isDirectMessage -> authorName
+            channel?.channelType == ChannelType.TextChannel || channelType == "TextChannel" ->
+                "#${channel?.name ?: payloadChannelName ?: "channel"}"
+                    .let { if (server?.name != null) "${server.name} · $it" else it }
+            else -> channel?.name ?: payloadChannelName ?: authorName
         }
-        // Caixa de menções: só registra com menção explícita no payload;
-        // sem esse campo não inventamos menção (DM entra pela lista de
-        // não lidas do servidor ao abrir o app).
-        val mentions = data.optJSONArray("mentions")?.let { arr ->
-            List(arr.length()) { arr.optString(it) }
-        }
-        if (mentions != null) {
+        // Caixa de menções: só com menção explícita no payload; sem esse
+        // campo não inventamos menção (DM entra pela lista de não lidas
+        // do servidor ao abrir o app).
+        val mentions = (message?.optJSONArray("mentions") ?: data.optJSONArray("mentions"))
+            ?.let { arr -> List(arr.length()) { arr.optString(it) } }
+        if (mentions != null && message != null) {
             runCatching {
                 MentionInbox.recordIfRelevant(
                     messageId = messageId,
                     channelId = channelId,
                     authorId = authorId,
-                    content = body,
+                    content = message.optString("content").ifEmpty { body },
                     mentions = mentions,
                     flags = null,
                     masqueradeName = null,
@@ -522,13 +675,13 @@ object PushRelay {
             authorId = authorId,
             authorName = authorName,
             body = body,
-            image = image,
+            image = avatar,
             channelName = channelName,
-            isGroupConversation = channel?.channelType != ChannelType.DirectMessage,
-            conversationIconUrl = image,
+            isGroupConversation = !isDirectMessage,
+            conversationIconUrl = avatar,
             conversationFallbackName = server?.name ?: channelName,
             allowNetworkImages = false,
         )
-        return true
+        return NotifyResult.POSTED
     }
 }
