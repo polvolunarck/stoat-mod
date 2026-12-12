@@ -73,6 +73,7 @@ object AppMod {
     }
 
     private val registering = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val registerAgain = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /**
      * Registro automático: espera a sessão subir (instalar e logar
@@ -83,28 +84,48 @@ object AppMod {
      * keepalive. Falhando, a reserva continua e a tela mostra.
      */
     private fun registerRelay(app: Application) {
-        if (!registering.compareAndSet(false, true)) return
+        // Gatilho durante um registro em voo (ex.: troca de conta no
+        // meio) não é descartado: marca para rodar de novo ao terminar,
+        // já com a sessão nova. Sem isto, o login novo ficava sem
+        // registro até reabrir o app.
+        if (!registering.compareAndSet(false, true)) {
+            registerAgain.set(true)
+            return
+        }
         scope.launch {
             try {
-                val delaysMs = longArrayOf(
-                    0, 5_000, 10_000, 20_000, 40_000, 60_000, 120_000, 180_000,
-                )
-                for (wait in delaysMs) {
-                    if (wait > 0) delay(wait)
-                    if (!PushRelay.isConfigured(app)) return@launch
-                    val token = fcmToken()
-                    if (PushRelay.ensureRegistered(app, token)) {
-                        if (!PushRelay.preferKeepAlive(app)) {
-                            RealtimeKeepAliveService.stop(app)
-                        }
-                        // Pacote guardado sem wake (FCM falhou/app morto)
-                        // é processado ao abrir/logar, não só no wake.
-                        PushRelay.handleWake(app)
-                        return@launch
-                    }
-                }
+                do {
+                    registerAgain.set(false)
+                    registerRelayOnce(app)
+                } while (registerAgain.get())
             } finally {
                 registering.set(false)
+            }
+        }
+    }
+
+    private suspend fun registerRelayOnce(app: Application) {
+        // Reserva enquanto não confirma para a conta atual: na troca
+        // de conta o logout parou o serviço permanente, e ele precisa
+        // voltar até o relay confirmar para a conta nova.
+        if (PushRelay.shouldUseKeepAlive(app)) {
+            runCatching { RealtimeKeepAliveService.start(app) }
+        }
+        val delaysMs = longArrayOf(
+            0, 5_000, 10_000, 20_000, 40_000, 60_000, 120_000, 180_000,
+        )
+        for (wait in delaysMs) {
+            if (wait > 0) delay(wait)
+            if (!PushRelay.isConfigured(app)) return
+            val token = fcmToken()
+            if (PushRelay.ensureRegistered(app, token)) {
+                if (!PushRelay.preferKeepAlive(app)) {
+                    RealtimeKeepAliveService.stop(app)
+                }
+                // Pacote guardado sem wake (FCM falhou/app morto)
+                // é processado ao abrir/logar, não só no wake.
+                PushRelay.handleWake(app)
+                return
             }
         }
     }

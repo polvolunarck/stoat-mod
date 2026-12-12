@@ -1530,7 +1530,7 @@ index 7c90976cf8e7cd02201b20366046a17a551b0a11..810bb850d854e7f3cb7931e95efe30a6
      @Serializable data object Discover : Route
  
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt
-index 39d519b60d2ae7d8132407abff5a250e58e8aa58..4df5fac1615cee39d9dc6c5f87fb8be3f994380a 100644
+index 39d519b60d2ae7d8132407abff5a250e58e8aa58..709215a0db17b47b520fa57748c5e839ebcbae50 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt
 @@ -56,6 +56,7 @@ import chat.stoat.api.realtime.RealtimeSocket
@@ -1541,7 +1541,23 @@ index 39d519b60d2ae7d8132407abff5a250e58e8aa58..4df5fac1615cee39d9dc6c5f87fb8be3
  import chat.stoat.api.routes.user.fetchSelf
  import chat.stoat.api.settings.SyncedSettings
  import chat.stoat.c2dm.NotificationDeepLink
-@@ -213,7 +214,13 @@ class ChatRouterViewModel(
+@@ -134,6 +135,15 @@ class ChatRouterViewModel(
+                 kvStorage.set(
+                     "selfAvatarUrl",
+                     user.avatar?.id?.let { "$STOAT_FILES/avatars/$it" } ?: "")
++                // stoat-mod (relay): logou/restaurou a sessão, registra
++                // para ESTA conta. Sem este gatilho, trocar de conta no
++                // mesmo processo nunca inscrevia o endpoint na sessão
++                // nova (só a concessão de permissão chamava) e a
++                // notificação parava. Idempotente: confirmado para a
++                // mesma conta, retorna sem rede.
++                if (Mod.relayStatus() != "unconfigured") {
++                    Mod.onRegisterForNotifications?.invoke()
++                }
+             }
+ 
+             val pendingNavigation = NotificationDeepLink.pendingNavigation.value
+@@ -213,7 +223,13 @@ class ChatRouterViewModel(
          viewModelScope.launch {
              val token = pushNotifications.fetchToken() ?: return@launch
              kvStorage.set("fcmToken", token)

@@ -32,6 +32,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -90,9 +92,21 @@ object PushRelay {
 
     fun isConfigured(context: Context): Boolean = relayUrl(context) != null
 
-    /** Registro confirmado no relay + subscribe aceito pelo Stoat. */
-    fun isConfirmed(context: Context): Boolean =
-        isConfigured(context) && prefs(context).getBoolean("confirmed", false)
+    /**
+     * Registro confirmado no relay + subscribe aceito pelo Stoat PARA A
+     * CONTA LOGADA AGORA. Confirmado para outra conta (troca de conta
+     * sem passar pelo logout, ou estado antigo) não conta: a inscrição
+     * no servidor é por sessão, então conta nova precisa inscrever de
+     * novo — e a tela não pode ficar verde mentindo.
+     */
+    fun isConfirmed(context: Context): Boolean {
+        if (!isConfigured(context)) return false
+        val p = prefs(context)
+        val selfId = StoatAPI.selfId ?: return false
+        return p.getBoolean("confirmed", false) &&
+            p.getString("subscribedSelfId", null) == selfId &&
+            p.getString("endpoint", null) != null
+    }
 
     fun preferKeepAlive(context: Context): Boolean =
         prefs(context).getBoolean("preferKeepAlive", false)
@@ -262,7 +276,18 @@ object PushRelay {
      * esquentar o celular). Sem sessão ou sem token: false, e o serviço
      * permanente continua como reserva.
      */
-    suspend fun ensureRegistered(context: Context, fcmToken: String?): Boolean {
+    /**
+     * Serializa registro e desregistro: na troca de conta, o
+     * unregister do logout (assíncrono, com rede) não pode terminar
+     * DEPOIS do registro da conta nova e apagar endpoint/confirmação
+     * dela nem rotacionar as chaves por baixo da inscrição nova.
+     */
+    private val registrationMutex = Mutex()
+
+    suspend fun ensureRegistered(context: Context, fcmToken: String?): Boolean =
+        registrationMutex.withLock { ensureRegisteredLocked(context, fcmToken) }
+
+    private suspend fun ensureRegisteredLocked(context: Context, fcmToken: String?): Boolean {
         val base = relayUrl(context) ?: return false
         val selfId = StoatAPI.selfId ?: return false
         if (fcmToken.isNullOrBlank()) return false
@@ -311,7 +336,10 @@ object PushRelay {
     }
 
     /** Logout/desativar: tira a inscrição, desregistra e apaga segredos. */
-    suspend fun unregister(context: Context, rotate: Boolean) {
+    suspend fun unregister(context: Context, rotate: Boolean) =
+        registrationMutex.withLock { unregisterLocked(context, rotate) }
+
+    private suspend fun unregisterLocked(context: Context, rotate: Boolean) {
         // displayUrl: mesmo desativado agora, ainda desregistra no relay.
         val base = displayUrl(context)
         val p = prefs(context)
