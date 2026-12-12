@@ -167,7 +167,7 @@ object PushRelay {
     }
 
     /** Gera par novo (rotação: invalida a inscrição anterior). */
-    fun rotateKeys(context: Context): DeviceKeys {
+    private fun rotateKeys(context: Context): DeviceKeys {
         val gen = KeyPairGenerator.getInstance("EC")
         gen.initialize(ECGenParameterSpec("secp256r1"), SecureRandom())
         val pair = gen.generateKeyPair()
