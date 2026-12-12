@@ -23,4 +23,19 @@
     <string name="settings_appearance_colour_overrides_surface_container_lowest">Surface Container Lowest</string>
     <string name="settings_notifications_closed_app">Notifications with the app closed</string>
     <string name="settings_notifications_closed_app_description">Allow notifications and set battery usage to unrestricted so messages still arrive after closing the app. Tap to open system notification settings.</string>
+    <string name="settings_notifications_perf">Background economy (this session)</string>
+    <string name="settings_notifications_perf_description">Discarded events: %1$d · Pings: %2$d · Connections: %3$d · Notifications: %4$d</string>
+    <string name="mod_mentions_title">Mentions</string>
+    <string name="mod_mentions_description">Messages that mentioned you, newest first.</string>
+    <string name="mod_mentions_recent">Recent activity</string>
+    <string name="mod_mentions_mentioned_you">mentioned you in</string>
+    <string name="mod_mentions_you">you</string>
+    <string name="mod_mentions_empty">No mentions yet</string>
+    <string name="mod_mentions_empty_description">When someone mentions you, @everyone, @online or a role of yours, it shows up here.</string>
+    <string name="mod_mentions_mark_all_read">Mark all read</string>
+    <string name="mod_mentions_history_note">Unread mentions come from the server. Read history is kept on this device from this version on; older read mentions are not imported.</string>
+    <string name="mod_mentions_time_now">now</string>
+    <string name="mod_mentions_time_minutes">%1$dm</string>
+    <string name="mod_mentions_time_hours">%1$dh</string>
+    <string name="mod_mentions_time_days">%1$dd</string>
 </resources>

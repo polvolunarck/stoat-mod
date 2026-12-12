@@ -23,4 +23,19 @@
     <string name="settings_appearance_colour_overrides_surface_container_lowest">Contêiner Mais Baixo</string>
     <string name="settings_notifications_closed_app">Notificações com o app fechado</string>
     <string name="settings_notifications_closed_app_description">Permita as notificações e deixe o uso de bateria sem restrição para as mensagens chegarem mesmo com o app fechado. Toque para abrir as configurações de notificação do sistema.</string>
+    <string name="settings_notifications_perf">Economia em segundo plano (esta sessão)</string>
+    <string name="settings_notifications_perf_description">Eventos descartados: %1$d · Pings: %2$d · Conexões: %3$d · Notificações: %4$d</string>
+    <string name="mod_mentions_title">Menções</string>
+    <string name="mod_mentions_description">Mensagens que marcaram você, mais recentes primeiro.</string>
+    <string name="mod_mentions_recent">Atividade recente</string>
+    <string name="mod_mentions_mentioned_you">mencionou você em</string>
+    <string name="mod_mentions_you">você</string>
+    <string name="mod_mentions_empty">Nenhuma menção ainda</string>
+    <string name="mod_mentions_empty_description">Quando alguém marcar você, @everyone, @online ou um cargo seu, aparece aqui.</string>
+    <string name="mod_mentions_mark_all_read">Marcar todas como lidas</string>
+    <string name="mod_mentions_history_note">As não lidas vêm do servidor. O histórico lido fica neste aparelho a partir desta versão; menções antigas já lidas não são importadas.</string>
+    <string name="mod_mentions_time_now">agora</string>
+    <string name="mod_mentions_time_minutes">%1$dmin</string>
+    <string name="mod_mentions_time_hours">%1$dh</string>
+    <string name="mod_mentions_time_days">%1$dd</string>
 </resources>

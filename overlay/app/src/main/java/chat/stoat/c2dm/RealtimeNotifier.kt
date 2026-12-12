@@ -8,6 +8,9 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import chat.stoat.api.StoatAPI
+import chat.stoat.api.internals.MessageFlag
+import chat.stoat.api.internals.has
+import chat.stoat.api.realtime.frames.receivable.LightMessageFrame
 import chat.stoat.api.realtime.frames.receivable.MessageFrame
 import chat.stoat.api.routes.channel.fetchSingleChannel
 import chat.stoat.api.settings.ModNotificationSettings
@@ -37,12 +40,47 @@ object RealtimeNotifier {
         }
     }
 
-    suspend fun handle(context: Context, frame: MessageFrame) {
+    suspend fun handle(context: Context, frame: MessageFrame) = handleInternal(
+        context = context,
+        channelId = frame.channel,
+        authorId = frame.author,
+        messageId = frame.id,
+        isSystem = frame.system != null,
+        mentions = frame.mentions,
+        masqueradeName = frame.masquerade?.name,
+        content = frame.content,
+        hasAttachments = frame.attachments?.isNotEmpty() == true,
+        flags = frame.flags,
+    )
+
+    suspend fun handle(context: Context, frame: LightMessageFrame) = handleInternal(
+        context = context,
+        channelId = frame.channel,
+        authorId = frame.author,
+        messageId = frame.id,
+        isSystem = frame.system != null,
+        mentions = frame.mentions,
+        masqueradeName = frame.masquerade?.name,
+        content = frame.content,
+        hasAttachments = frame.attachments?.isNotEmpty() == true,
+        flags = frame.flags,
+    )
+
+    private suspend fun handleInternal(
+        context: Context,
+        channelId: String?,
+        authorId: String?,
+        messageId: String?,
+        isSystem: Boolean,
+        mentions: List<String>?,
+        masqueradeName: String?,
+        content: String?,
+        hasAttachments: Boolean,
+        flags: Int?,
+    ) {
         try {
-            val channelId = frame.channel ?: return
-            val authorId = frame.author ?: return
-            val messageId = frame.id ?: return
-            if (frame.system != null) return
+            if (channelId == null || authorId == null || messageId == null) return
+            if (isSystem) return
             // Sem sessão hidratada não dá para saber se a mensagem é do
             // próprio usuário; melhor não notificar do que notificar a si.
             val selfId = StoatAPI.selfId ?: return
@@ -84,17 +122,21 @@ object RealtimeNotifier {
             val serverId = channel?.server
             val isDmOrGroup = channel?.channelType == ChannelType.DirectMessage ||
                 channel?.channelType == ChannelType.Group
-            val mentionsSelf = frame.mentions?.contains(selfId) == true
+            val mentionsSelf = mentions?.contains(selfId) == true ||
+                (flags has MessageFlag.MentionsEveryone) ||
+                (flags has MessageFlag.MentionsOnline)
             if (!ModNotificationSettings.shouldNotify(channelId, serverId, isDmOrGroup, mentionsSelf)) {
                 return
             }
             val authorUser = StoatAPI.userCache[authorId]
-            val authorName = frame.masquerade?.name
+            val authorName = masqueradeName
                 ?: authorUser?.displayName
                 ?: authorUser?.username
                 ?: "Unknown"
-            val body = frame.content?.takeIf { it.isNotBlank() }
-                ?: if (frame.attachments?.isNotEmpty() == true) "(attachment)" else "(message)"
+            // Corpo truncado: a notificação não mostra mais que isso e
+            // mensagem gigante só custava memória/binder.
+            val body = content?.takeIf { it.isNotBlank() }?.take(500)
+                ?: if (hasAttachments) "(attachment)" else "(message)"
             val image = authorUser?.avatar?.id?.let { "https://cdn.revoltusercontent.com/avatars/$it" }
             // stoat-mod (otimização): nome/ícone vêm dos caches em memória;
             // a notificação não abre mais o banco por mensagem.
@@ -129,6 +171,9 @@ object RealtimeNotifier {
                 isGroupConversation = channel?.channelType != ChannelType.DirectMessage,
                 conversationIconUrl = conversationIconUrl,
                 conversationFallbackName = server?.name ?: channelName,
+                // Em background: zero rede nova por notificação (avatar/
+                // ícone só do cache local ou letra).
+                allowNetworkImages = !StoatAPI.backgroundEconomyMode,
             )
         } catch (t: Throwable) {
             Logger.withTag("RealtimeNotifier").w { "notify failed: ${t.message}" }

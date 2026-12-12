@@ -18,6 +18,7 @@ import chat.stoat.activities.MainActivity
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.realtime.DisconnectionState
 import chat.stoat.api.realtime.RealtimeSocket
+import chat.stoat.api.realtime.frames.receivable.LightMessageFrame
 import chat.stoat.api.realtime.frames.receivable.MessageFrame
 import chat.stoat.api.settings.SyncedSettings
 import chat.stoat.c2dm.ChannelRegistrator
@@ -34,7 +35,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -120,9 +120,15 @@ class RealtimeKeepAliveService : Service() {
     private fun startFrameCollector() {
         if (frameJob?.isActive == true) return
         frameJob = serviceScope.launch {
-            StoatAPI.wsFrameChannel.filterIsInstance<MessageFrame>().collect { frame ->
-                // Uma notificação por vez, na ordem de chegada.
-                RealtimeNotifier.handle(this@RealtimeKeepAliveService, frame)
+            // Uma notificação por vez, na ordem de chegada. Em background
+            // chega o frame leve; em foreground, o completo.
+            StoatAPI.wsFrameChannel.collect { frame ->
+                when (frame) {
+                    is LightMessageFrame ->
+                        RealtimeNotifier.handle(this@RealtimeKeepAliveService, frame)
+                    is MessageFrame ->
+                        RealtimeNotifier.handle(this@RealtimeKeepAliveService, frame)
+                }
             }
         }
     }
@@ -146,9 +152,24 @@ class RealtimeKeepAliveService : Service() {
                     StoatAPI.sessionToken == savedToken
                 if (!loggedIn) {
                     val ok = runCatching {
-                        StoatAPI.hydrateFromPersistentCache()
-                        StoatAPI.loginAs(savedToken)
-                        SyncedSettings.fetch()
+                        // stoat-mod (otimização máxima): sessão leve só
+                        // para notificar. Sem hidratar o banco, sem
+                        // unreads e sem settings completos (só a chave
+                        // notifications); a UI faz o login completo ao
+                        // abrir. Antes: hydrate + fetchSelf + unreads +
+                        // 6 chaves de settings a cada cold start.
+                        StoatAPI.setSessionHeader(savedToken)
+                        // Best effort: se falhar, o Authenticated tenta de
+                        // novo; não atrasa o websocket por causa disso.
+                        SyncedSettings.fetchNotificationsOnly(savedToken)
+                        val knownSelfId = runCatching { kvStorage.get("selfId") }
+                            .getOrNull()
+                        val selfId = StoatAPI.connectForNotifications(
+                            savedToken, knownSelfId,
+                        )
+                        if (!selfId.isNullOrEmpty() && selfId != knownSelfId) {
+                            runCatching { kvStorage.set("selfId", selfId) }
+                        }
                     }.onFailure {
                         Logger.withTag(TAG).w {
                             "sessão ainda não subiu (${it.message}); nova tentativa em ${backoffMs}ms"

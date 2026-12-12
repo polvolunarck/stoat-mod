@@ -25,6 +25,7 @@ import androidx.core.graphics.drawable.IconCompat
 import chat.stoat.BuildConfig
 import chat.stoat.R
 import chat.stoat.activities.MainActivity
+import chat.stoat.api.StoatAPI
 import chat.stoat.api.internals.ULID
 import chat.stoat.internals.extensions.getStringBlocking
 import chat.stoat.shared.resources.Res
@@ -69,7 +70,7 @@ private fun modActionLabels(): Pair<String, String> {
     return labels
 }
 
-private fun modLetterBitmap(name: String, sizePx: Int = 96): Bitmap {
+private fun modLetterBitmap(name: String, sizePx: Int = 72): Bitmap {
     val letter = name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     val color = MOD_LETTER_ICON_COLORS[abs(name.hashCode()) % MOD_LETTER_ICON_COLORS.size]
     val bitmap = createBitmap(sizePx, sizePx)
@@ -87,6 +88,14 @@ private fun modLetterBitmap(name: String, sizePx: Int = 96): Bitmap {
     return bitmap
 }
 
+// stoat-mod: estilo da conversa em memória (antes: query binder
+// activeNotifications + parse do parcel a cada notificação). Expira em
+// 5 min para não ressuscitar mensagens já dispensadas/lidas.
+private val MOD_STYLE_CACHE =
+    HashMap<String, Pair<Long, NotificationCompat.MessagingStyle>>()
+private const val MOD_STYLE_TTL_MS = 300_000L
+private val MOD_SELF_PERSON: Person by lazy { Person.Builder().setName("Me").build() }
+
 internal fun postMessageNotification(
     context: Context,
     channelId: String,
@@ -99,6 +108,7 @@ internal fun postMessageNotification(
     isGroupConversation: Boolean,
     conversationIconUrl: String?,
     conversationFallbackName: String,
+    allowNetworkImages: Boolean = true,
 ) {
     // stoat-mod (otimização): permissão primeiro; sem ela, zero trabalho.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -111,13 +121,16 @@ internal fun postMessageNotification(
     }
     val messageTimestamp = ULID.asTimestamp(messageId)
 
-    fun loadBitmap(url: String): Bitmap =
+    fun loadBitmap(url: String): Bitmap? =
         MOD_NOTIFICATION_BITMAP_CACHE.get(url)
-            ?: Glide.with(context).asBitmap().load(url)
-                // 96px basta para avatar/ícone de notificação (era 128px:
-                // ~44% menos pixels para decodificar/manipular).
-                .override(96, 96).circleCrop().submit().get()
-                .also { MOD_NOTIFICATION_BITMAP_CACHE.put(url, it) }
+            // Em background, zero rede nova: sem cache local, usa a letra.
+            ?: if (!allowNetworkImages) {
+                null
+            } else {
+                Glide.with(context).asBitmap().load(url)
+                    .override(72, 72).circleCrop().submit().get()
+                    .also { MOD_NOTIFICATION_BITMAP_CACHE.put(url, it) }
+            }
 
     fun letterBitmap(name: String): Bitmap =
         MOD_NOTIFICATION_BITMAP_CACHE.get("letter:$name")
@@ -142,14 +155,6 @@ internal fun postMessageNotification(
         putExtra("channelId", channelId)
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
     }
-    val shortcut = ShortcutInfoCompat.Builder(context, shortcutId)
-        .setShortLabel(channelName)
-        .setLongLabel(channelName)
-        .setIcon(IconCompat.createWithBitmap(conversationBitmap))
-        .setIntent(conversationIntent)
-        .setLongLived(true)
-        .setPerson(authorPerson)
-        .build()
     val shortcutSignature =
         "$channelName|$authorId|$authorName|${conversationIconUrl ?: conversationFallbackName}|${image ?: ""}"
     val shortcutChanged = synchronized(MOD_SHORTCUT_SIGNATURES) {
@@ -157,6 +162,14 @@ internal fun postMessageNotification(
         previous != shortcutSignature
     }
     if (shortcutChanged) {
+        val shortcut = ShortcutInfoCompat.Builder(context, shortcutId)
+            .setShortLabel(channelName)
+            .setLongLabel(channelName)
+            .setIcon(IconCompat.createWithBitmap(conversationBitmap))
+            .setIntent(conversationIntent)
+            .setLongLived(true)
+            .setPerson(authorPerson)
+            .build()
         ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
     }
 
@@ -188,17 +201,21 @@ internal fun postMessageNotification(
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    val existingStyle = NotificationManagerCompat.from(context)
-        .activeNotifications
-        .firstOrNull { it.tag == channelId && it.id == NotificationID.NEW_MESSAGE }
-        ?.notification
-        ?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it) }
-
-    val selfPerson = Person.Builder().setName("Me").build()
-    val messagingStyle = (existingStyle ?: NotificationCompat.MessagingStyle(selfPerson))
-        .setGroupConversation(isGroupConversation)
-        .setConversationTitle(channelName)
-        .addMessage(body, messageTimestamp, authorPerson)
+    val nowElapsed = android.os.SystemClock.elapsedRealtime()
+    val messagingStyle = synchronized(MOD_STYLE_CACHE) {
+        val cached = MOD_STYLE_CACHE[channelId]
+        val style = if (cached != null && nowElapsed - cached.first < MOD_STYLE_TTL_MS) {
+            cached.second
+        } else {
+            NotificationCompat.MessagingStyle(MOD_SELF_PERSON)
+        }
+        style.setGroupConversation(isGroupConversation)
+            .setConversationTitle(channelName)
+            .addMessage(body, messageTimestamp, authorPerson)
+        if (MOD_STYLE_CACHE.size > 32) MOD_STYLE_CACHE.clear()
+        MOD_STYLE_CACHE[channelId] = nowElapsed to style
+        style
+    }
 
     val builder = NotificationCompat.Builder(context, ChannelRegistrator.CHANNEL_ID_GROUP_CONVERSATIONS_MESSAGES)
         .setSmallIcon(R.drawable.ic_stoat_24dp)
@@ -210,6 +227,8 @@ internal fun postMessageNotification(
         .addAction(replyAction)
         .addAction(markAsReadAction)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
+        // Rajada no mesmo canal: alerta na primeira, atualiza em silêncio.
+        .setOnlyAlertOnce(true)
         .setAutoCancel(true)
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -230,4 +249,5 @@ internal fun postMessageNotification(
     }
 
     NotificationManagerCompat.from(context).notify(channelId, NotificationID.NEW_MESSAGE, builder.build())
+    StoatAPI.ModPerf.notificationsPosted++
 }
