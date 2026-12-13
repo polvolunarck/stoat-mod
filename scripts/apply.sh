@@ -32,4 +32,11 @@ done
 rm -f "$TARGET/app/src/main/res/drawable/ic_launcher_foreground.xml"
 base64 -d "$MOD_ROOT/assets/karma-foreground.b64" > "$TARGET/app/src/main/res/drawable/ic_launcher_foreground.png"
 
+echo "Setting versionCode from run number ..."
+# versionCode cresce a cada build: sem isto toda atualização tinha o
+# mesmo código e o app não detectava que foi atualizado (push parava).
+VC=$((2000000 + ${GITHUB_RUN_NUMBER:-0}))
+sed -i "s/versionCode = 2000002/versionCode = $VC/" "$TARGET/app/build.gradle.kts"
+grep -n "versionCode" "$TARGET/app/build.gradle.kts"
+
 echo "Done."

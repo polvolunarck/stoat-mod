@@ -332,7 +332,16 @@ object PushRelay {
         val registeredAt = p0.getLong("registeredAt", 0L)
         val registrationFresh =
             System.currentTimeMillis() - registeredAt < 30L * 24 * 3600 * 1000
-        if (registrationFresh &&
+        // Atualizar o APK pode trocar o token FCM / invalidar a
+        // inscrição no Stoat sem mudar nada aqui: versão nova força
+        // re-registro + re-inscrição, senão a tela fica verde e a
+        // notificação para de chegar a cada atualização.
+        val versionCode = runCatching {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionCode
+        }.getOrDefault(0)
+        val sameVersion = p0.getInt("registeredVersionCode", 0) == versionCode
+        if (registrationFresh && sameVersion &&
             p0.getBoolean("confirmed", false) &&
             p0.getString("registeredFcmToken", null) == fcmToken &&
             p0.getString("subscribedSelfId", null) == selfId &&
@@ -344,7 +353,7 @@ object PushRelay {
             runCatching {
                 val p = prefs(context)
                 var endpoint = p.getString("endpoint", null)
-                if (endpoint == null || !registrationFresh ||
+                if (endpoint == null || !registrationFresh || !sameVersion ||
                     p.getString("registeredFcmToken", null) != fcmToken
                 ) {
                     val res = httpJson(
@@ -370,6 +379,7 @@ object PushRelay {
                 p.edit()
                     .putBoolean("confirmed", true)
                     .putString("subscribedSelfId", selfId)
+                    .putInt("registeredVersionCode", versionCode)
                     .putLong("registeredAt", System.currentTimeMillis())
                     .apply()
                 true
