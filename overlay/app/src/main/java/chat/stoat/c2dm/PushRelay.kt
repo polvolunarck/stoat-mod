@@ -316,6 +316,7 @@ object PushRelay {
      * dela nem rotacionar as chaves por baixo da inscrição nova.
      */
     private val registrationMutex = Mutex()
+    @Volatile private var registeredThisProcess = false
 
     suspend fun ensureRegistered(context: Context, fcmToken: String?): Boolean =
         registrationMutex.withLock { ensureRegisteredLocked(context, fcmToken) }
@@ -341,7 +342,11 @@ object PushRelay {
             context.packageManager.getPackageInfo(context.packageName, 0).versionCode
         }.getOrDefault(0)
         val sameVersion = p0.getInt("registeredVersionCode", 0) == versionCode
-        if (registrationFresh && sameVersion &&
+        // Uma vez por processo re-registra/re-inscreve mesmo achando
+        // que está tudo válido: atualização de APK pode matar a
+        // inscrição sem mudar token/versão detectável, e abrir o
+        // app tem que consertar sozinho.
+        if (registrationFresh && sameVersion && registeredThisProcess &&
             p0.getBoolean("confirmed", false) &&
             p0.getString("registeredFcmToken", null) == fcmToken &&
             p0.getString("subscribedSelfId", null) == selfId &&
@@ -382,6 +387,7 @@ object PushRelay {
                     .putInt("registeredVersionCode", versionCode)
                     .putLong("registeredAt", System.currentTimeMillis())
                     .apply()
+                registeredThisProcess = true
                 true
             }.onFailure {
                 Logger.withTag(TAG).w { "registro no relay falhou: ${it.message}" }
