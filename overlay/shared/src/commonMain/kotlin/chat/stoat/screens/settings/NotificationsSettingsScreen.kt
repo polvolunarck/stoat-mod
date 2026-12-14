@@ -67,7 +67,7 @@ class NotificationsSettingsScreenViewModel(
         // KV, então o interruptor aparecia desligado a cada atualização
         // mesmo com o push ativo. Relay confirmado/registrando = ligado.
         val relay = chat.stoat.mod.Mod.relayStatus()
-        if (relay == "confirmed" || relay == "registering") return true
+        if (relay == "active" || relay == "pending") return true
         val hasToken = kvStorage.get("fcmToken") != null
         return hasToken
     }
