@@ -286,6 +286,18 @@ private fun MentionRow(entry: MentionEntry, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
+        if (!entry.read) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 18.dp)
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+            Spacer(Modifier.width(8.dp))
+        } else {
+            Spacer(Modifier.width(16.dp))
+        }
         UserAvatar(
             username = entry.authorName,
             userId = entry.authorId,
@@ -311,6 +323,11 @@ private fun MentionRow(entry: MentionEntry, onClick: () -> Unit) {
                         }
                     },
                     style = MaterialTheme.typography.bodyMedium,
+                    color = if (entry.read) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
