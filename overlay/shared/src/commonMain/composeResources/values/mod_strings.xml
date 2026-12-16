@@ -25,7 +25,7 @@
     <string name="settings_notifications_closed_app_description">Allow notifications and set battery usage to unrestricted so messages still arrive after closing the app. Tap to open system notification settings.</string>
     <string name="settings_notifications_perf">Background economy (this session)</string>
     <string name="settings_notifications_perf_description">Discarded events: %1$d · Pings: %2$d · Connections: %3$d · Notifications: %4$d</string>
-    <string name="mod_mentions_title">Mentions</string>
+    <string name="mod_mentions_title">Notifications</string>
     <string name="mod_mentions_description">Messages that mentioned you, newest first.</string>
     <string name="mod_mentions_recent">Recent activity</string>
     <string name="mod_mentions_mentioned_you">mentioned you in</string>

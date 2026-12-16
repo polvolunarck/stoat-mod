@@ -25,7 +25,7 @@
     <string name="settings_notifications_closed_app_description">Permita as notificações e deixe o uso de bateria sem restrição para as mensagens chegarem mesmo com o app fechado. Toque para abrir as configurações de notificação do sistema.</string>
     <string name="settings_notifications_perf">Economia em segundo plano (esta sessão)</string>
     <string name="settings_notifications_perf_description">Eventos descartados: %1$d · Pings: %2$d · Conexões: %3$d · Notificações: %4$d</string>
-    <string name="mod_mentions_title">Menções</string>
+    <string name="mod_mentions_title">Notificações</string>
     <string name="mod_mentions_description">Mensagens que marcaram você, mais recentes primeiro.</string>
     <string name="mod_mentions_recent">Atividade recente</string>
     <string name="mod_mentions_mentioned_you">mencionou você em</string>

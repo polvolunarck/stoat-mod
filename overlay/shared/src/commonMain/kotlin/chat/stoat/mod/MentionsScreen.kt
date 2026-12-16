@@ -237,13 +237,6 @@ fun MentionsScreen(navigator: Navigator) {
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Text(
-                                    text = stringResource(
-                                        Res.string.mod_mentions_description
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
                             }
                         }
                         items(entries, key = { it.messageId }) { entry ->
@@ -273,21 +266,6 @@ fun MentionsScreen(navigator: Navigator) {
                                     }
                                 },
                             )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 72.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant
-                                    .copy(alpha = 0.5f),
-                            )
-                        }
-                        item(key = "footer") {
-                            Text(
-                                text = stringResource(
-                                    Res.string.mod_mentions_history_note
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(16.dp),
-                            )
                         }
                     }
                 }
@@ -304,29 +282,10 @@ private fun MentionRow(entry: MentionEntry, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                if (!entry.read) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                } else {
-                    MaterialTheme.colorScheme.background
-                }
-            )
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        if (!entry.read) {
-            Box(
-                modifier = Modifier
-                    .padding(top = 6.dp)
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-            )
-            Spacer(Modifier.width(8.dp))
-        } else {
-            Spacer(Modifier.width(16.dp))
-        }
         UserAvatar(
             username = entry.authorName,
             userId = entry.authorId,
