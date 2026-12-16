@@ -386,6 +386,7 @@ private fun relativeTime(messageId: String): String {
 private fun previewText(content: String): AnnotatedString {
     val you = stringResource(Res.string.mod_mentions_you)
     var text = content
+    text = Regex(":[0-9A-HJKMNP-TV-Z]{26}:").replace(text) { "[sticker]" }
     // <@id> -> @nome (cache) ou @você; <%id> -> @cargo; <#id> -> #canal
     text = Regex("<@([0-9A-HJKMNP-TV-Z]{26})>").replace(text) { match ->
         val id = match.groupValues[1]
