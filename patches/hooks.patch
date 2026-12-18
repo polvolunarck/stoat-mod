@@ -2124,13 +2124,22 @@ diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/Appearance
 index 1b5e8808..2a8266b9 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/AppearanceSettingsScreen.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/AppearanceSettingsScreen.kt
-@@ -414,6 +414,33 @@ fun AppearanceSettingsScreen(
+@@ -84,5 +84,8 @@
+ import chat.stoat.shared.resources.Res
+ import chat.stoat.shared.resources.back
++import chat.stoat.shared.resources.mod_accessibility
++import chat.stoat.shared.resources.mod_reduce_motion
++import chat.stoat.shared.resources.mod_reduce_motion_description
+ import chat.stoat.shared.resources.settings_appearance
+ import chat.stoat.shared.resources.settings_appearance_avatar_shape
+ import chat.stoat.shared.resources.settings_appearance_avatar_shape_description
+@@ -414,6 +417,33 @@ fun AppearanceSettingsScreen(
                      Text(stringResource(Res.string.settings_appearance_message_composer_blur))
                  }
  
 +                // Karma (acessibilidade do web): reduzir animações
 +                ListHeader {
-+                    Text(stringResource(chat.stoat.shared.resources.Res.string.mod_accessibility))
++                    Text(stringResource(Res.string.mod_accessibility))
 +                }
 +                ListItem(
 +                    trailingContent = {
@@ -2146,9 +2155,9 @@ index 1b5e8808..2a8266b9 100644
 +                    }
 +                ) {
 +                    Column {
-+                        Text(stringResource(chat.stoat.shared.resources.Res.string.mod_reduce_motion))
++                        Text(stringResource(Res.string.mod_reduce_motion))
 +                        Text(
-+                            stringResource(chat.stoat.shared.resources.Res.string.mod_reduce_motion_description),
++                            stringResource(Res.string.mod_reduce_motion_description),
 +                            style = MaterialTheme.typography.bodySmall,
 +                            color = MaterialTheme.colorScheme.onSurfaceVariant,
 +                        )
