@@ -70,4 +70,8 @@
     <string name="mod_accessibility">Acessibilidade</string>
     <string name="mod_reduce_motion">Reduzir animações</string>
     <string name="mod_reduce_motion_description">GIFs e avatares animados ficam parados.</string>
+    <string name="mod_attach_camera">Câmera</string>
+    <string name="mod_attach_photos">Fotos</string>
+    <string name="mod_attach_videos">Vídeos</string>
+    <string name="mod_attach_files">Arquivos</string>
 </resources>

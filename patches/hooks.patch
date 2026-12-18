@@ -2167,3 +2167,164 @@ index 1b5e8808..2a8266b9 100644
                  ListHeader {
                      Text(stringResource(Res.string.settings_appearance_typeface))
                  }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+@@ -100,6 +100,7 @@ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.ColorFilter
+ import androidx.compose.ui.layout.onSizeChanged
+ import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+ import androidx.compose.ui.platform.LocalWindowInfo
+ import androidx.compose.ui.text.Placeholder
+ import androidx.compose.ui.text.PlaceholderVerticalAlign
+@@ -275,6 +276,7 @@ fun ChannelScreen(
+     val scope = rememberCoroutineScope()
+     val toaster = LocalToaster.current
+     val density = LocalDensity.current
++    val keyboardController = LocalSoftwareKeyboardController.current
+     val physicalKeyboard = hasHardwareKeyboard()
+     val showKeyboardShortcuts = rememberShowKeyboardShortcuts()
+ 
+@@ -1531,6 +1533,14 @@ fun ChannelScreen(
+                                                                 viewModel.activePane =
+                                                                     ChannelScreenActivePane.None
+                                                             } else {
++                                                                // Karma: o dropdown de anexos não
++                                                                // participa do handoff teclado/pane;
++                                                                // sem fechar o teclado ele abre pra
++                                                                // baixo, atrás do teclado. Fechando,
++                                                                // ele abre acima do compositor.
++                                                                if (attachmentPickerAsDropdown) {
++                                                                    keyboardController?.hide()
++                                                                }
+                                                                 viewModel.activePane =
+                                                                     ChannelScreenActivePane.AttachmentPicker
+                                                             }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+@@ -173,6 +173,10 @@ import chat.stoat.shared.resources.file_picker_chip_camera_failed
+ import chat.stoat.shared.resources.file_picker_chip_camera_none_installed
+ import chat.stoat.shared.resources.file_picker_chip_documents
+ import chat.stoat.shared.resources.file_picker_chip_photo_picker
++import chat.stoat.shared.resources.mod_attach_camera
++import chat.stoat.shared.resources.mod_attach_files
++import chat.stoat.shared.resources.mod_attach_photos
++import chat.stoat.shared.resources.mod_attach_videos
+ import chat.stoat.shared.resources.menu
+ import chat.stoat.shared.resources.message_failed_to_send
+ import chat.stoat.shared.resources.message_field_editing_message
+@@ -536,8 +540,16 @@ fun ChannelScreen(
+         files?.forEach { processFile(it) }
+     }
+ 
+-    val pickMediaLauncher = rememberFilePickerLauncher(
+-        type = FileKitType.ImageAndVideo,
++    // Karma: Fotos e Vídeos separados, igual ao menu do Muse
++    val pickPhotosLauncher = rememberFilePickerLauncher(
++        type = FileKitType.Image,
++        mode = FileKitMode.Multiple(),
++    ) { files ->
++        files?.forEach { processFile(it) }
++    }
++
++    val pickVideosLauncher = rememberFilePickerLauncher(
++        type = FileKitType.Video,
+         mode = FileKitMode.Multiple(),
+     ) { files ->
+         files?.forEach { processFile(it) }
+@@ -553,8 +565,12 @@ fun ChannelScreen(
+         pickFileLauncher.launch()
+     }
+ 
+-    val openPhotoPickerCallback = {
+-        pickMediaLauncher.launch()
++    val openPhotosPickerCallback = {
++        pickPhotosLauncher.launch()
++    }
++
++    val openVideosPickerCallback = {
++        pickVideosLauncher.launch()
+     }
+     // </editor-fold>
+     // <editor-fold desc="UI elements">
+@@ -1759,7 +1775,8 @@ fun ChannelScreen(
+                                                         },
+                                                     )
+ 
+-                                                    // Karma: menu de anexos arredondado e espaçado
++                                                    // Karma: menu de anexos arredondado, itens
++                                                    // Câmera/Fotos/Vídeos/Arquivos igual ao Muse
+                                                     DropdownMenu(
+                                                         expanded = viewModel.activePane == ChannelScreenActivePane.AttachmentPicker && attachmentPickerAsDropdown,
+                                                         onDismissRequest = {
+@@ -1774,14 +1791,14 @@ fun ChannelScreen(
+                                                         DropdownMenuItem(
+                                                             leadingIcon = {
+                                                                 Icon(
+-                                                                    painter = StoatIcons.AttachFile.painter(),
++                                                                    painter = StoatIcons.TakePhoto.painter(),
+                                                                     contentDescription = null // Provided by text below
+                                                                 )
+                                                             },
+-                                                            text = { Text(stringResource(Res.string.file_picker_chip_documents)) },
++                                                            text = { Text(stringResource(Res.string.mod_attach_camera)) },
+                                                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                                                             onClick = {
+-                                                                openDocumentPickerCallback()
++                                                                openCameraCallback()
+                                                                 viewModel.activePane =
+                                                                     ChannelScreenActivePane.None
+                                                             }
+@@ -1789,14 +1806,14 @@ fun ChannelScreen(
+                                                         DropdownMenuItem(
+                                                             leadingIcon = {
+                                                                 Icon(
+-                                                                    painter = StoatIcons.TakePhoto.painter(),
++                                                                    painter = StoatIcons.PhotoLibrary.painter(),
+                                                                     contentDescription = null // Provided by text below
+                                                                 )
+                                                             },
+-                                                            text = { Text(stringResource(Res.string.file_picker_chip_camera)) },
++                                                            text = { Text(stringResource(Res.string.mod_attach_photos)) },
+                                                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                                                             onClick = {
+-                                                                openCameraCallback()
++                                                                openPhotosPickerCallback()
+                                                                 viewModel.activePane =
+                                                                     ChannelScreenActivePane.None
+                                                             }
+@@ -1804,14 +1821,29 @@ fun ChannelScreen(
+                                                         DropdownMenuItem(
+                                                             leadingIcon = {
+                                                                 Icon(
+-                                                                    painter = StoatIcons.PhotoLibrary.painter(),
++                                                                    painter = StoatIcons.Play.painter(),
+                                                                     contentDescription = null // Provided by text below
+                                                                 )
+                                                             },
+-                                                            text = { Text(stringResource(Res.string.file_picker_chip_photo_picker)) },
++                                                            text = { Text(stringResource(Res.string.mod_attach_videos)) },
+                                                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                                                             onClick = {
+-                                                                openPhotoPickerCallback()
++                                                                openVideosPickerCallback()
++                                                                viewModel.activePane =
++                                                                    ChannelScreenActivePane.None
++                                                            }
++                                                        )
++                                                        DropdownMenuItem(
++                                                            leadingIcon = {
++                                                                Icon(
++                                                                    painter = StoatIcons.AttachFile.painter(),
++                                                                    contentDescription = null // Provided by text below
++                                                                )
++                                                            },
++                                                            text = { Text(stringResource(Res.string.mod_attach_files)) },
++                                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
++                                                            onClick = {
++                                                                openDocumentPickerCallback()
+                                                                 viewModel.activePane =
+                                                                     ChannelScreenActivePane.None
+                                                             }
