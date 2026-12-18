@@ -36,10 +36,10 @@ echo "Setting versionCode from run number ..."
 # versionCode cresce a cada build: sem isto toda atualização tinha o
 # mesmo código e o app não detectava que foi atualizado (push parava).
 VC=$((2000000 + ${GITHUB_RUN_NUMBER:-0}))
-sed -i "s/versionCode = 2000002/versionCode = $VC/" "$TARGET/app/build.gradle.kts"
+sed -i -E "s/versionCode = [0-9]+/versionCode = $VC/" "$TARGET/app/build.gradle.kts"
 # versionName visível com o build: sem isto o app mostra só a versão
 # do Stoat (v2.0.2) e não dá pra saber qual build está instalada.
-sed -i "s/versionName = \"2.0.2\"/versionName = \"2.0.2-karma.${GITHUB_RUN_NUMBER:-0}\"/" "$TARGET/app/build.gradle.kts"
+sed -i -E "s/versionName = \"([0-9.]+)\"/versionName = \"\\1-karma.${GITHUB_RUN_NUMBER:-0}\"/" "$TARGET/app/build.gradle.kts"
 grep -n "versionName" "$TARGET/app/build.gradle.kts" | head -1
 grep -n "versionCode" "$TARGET/app/build.gradle.kts"
 
