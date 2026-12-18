@@ -2060,3 +2060,101 @@ index 5848ef599d1ed5465ea3349d9d912a1d9fd5927b..903e320185c61567871433257e89c2c8
      }
  }
 \ No newline at end of file
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+index 0db4f167..590eaebf 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+@@ -1739,12 +1739,17 @@ fun ChannelScreen(
+                                                         },
+                                                     )
+ 
++                                                    // Karma: menu de anexos arredondado e espaçado
+                                                     DropdownMenu(
+                                                         expanded = viewModel.activePane == ChannelScreenActivePane.AttachmentPicker && attachmentPickerAsDropdown,
+                                                         onDismissRequest = {
+                                                             viewModel.activePane =
+                                                                 ChannelScreenActivePane.None
+-                                                        }
++                                                        },
++                                                        shape = RoundedCornerShape(16.dp),
++                                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
++                                                        tonalElevation = 6.dp,
++                                                        shadowElevation = 6.dp,
+                                                     ) {
+                                                         DropdownMenuItem(
+                                                             leadingIcon = {
+@@ -1754,6 +1759,7 @@ fun ChannelScreen(
+                                                                 )
+                                                             },
+                                                             text = { Text(stringResource(Res.string.file_picker_chip_documents)) },
++                                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                                                             onClick = {
+                                                                 openDocumentPickerCallback()
+                                                                 viewModel.activePane =
+@@ -1768,6 +1774,7 @@ fun ChannelScreen(
+                                                                 )
+                                                             },
+                                                             text = { Text(stringResource(Res.string.file_picker_chip_camera)) },
++                                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                                                             onClick = {
+                                                                 openCameraCallback()
+                                                                 viewModel.activePane =
+@@ -1782,6 +1789,7 @@ fun ChannelScreen(
+                                                                 )
+                                                             },
+                                                             text = { Text(stringResource(Res.string.file_picker_chip_photo_picker)) },
++                                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                                                             onClick = {
+                                                                 openPhotoPickerCallback()
+                                                                 viewModel.activePane =
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEmbed.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEmbed.kt
+index fce3193c..9b5d37bd 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEmbed.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEmbed.kt
+@@ -159,7 +159,7 @@ fun GifboxEmbed(
+                 url = asJanuaryProxyUrl(image.url!!),
+                 description = embed.title,
+                 contentScale = ContentScale.Crop,
+-                allowAnimation = true,
++                allowAnimation = !chat.stoat.mod.Mod.reduceMotion,
+                 modifier = mediaModifier,
+             )
+         }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/AppearanceSettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/AppearanceSettingsScreen.kt
+index 1b5e8808..2a8266b9 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/AppearanceSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/AppearanceSettingsScreen.kt
+@@ -414,6 +414,33 @@ fun AppearanceSettingsScreen(
+                     Text(stringResource(Res.string.settings_appearance_message_composer_blur))
+                 }
+ 
++                // Karma (acessibilidade do web): reduzir animações
++                ListHeader {
++                    Text(stringResource(chat.stoat.shared.resources.Res.string.mod_accessibility))
++                }
++                ListItem(
++                    trailingContent = {
++                        Switch(
++                            checked = chat.stoat.mod.Mod.reduceMotion,
++                            onCheckedChange = null
++                        )
++                    },
++                    modifier = Modifier.clickable {
++                        val novo = !chat.stoat.mod.Mod.reduceMotion
++                        chat.stoat.mod.Mod.reduceMotion = novo
++                        chat.stoat.mod.Mod.onReduceMotionChanged?.invoke(novo)
++                    }
++                ) {
++                    Column {
++                        Text(stringResource(chat.stoat.shared.resources.Res.string.mod_reduce_motion))
++                        Text(
++                            stringResource(chat.stoat.shared.resources.Res.string.mod_reduce_motion_description),
++                            style = MaterialTheme.typography.bodySmall,
++                            color = MaterialTheme.colorScheme.onSurfaceVariant,
++                        )
++                    }
++                }
++
+                 ListHeader {
+                     Text(stringResource(Res.string.settings_appearance_typeface))
+                 }

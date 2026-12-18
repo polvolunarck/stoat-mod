@@ -67,4 +67,7 @@
     <string name="mod_relay_result_decrypt_failed">não descriptografou (vai tentar de novo)</string>
     <string name="mod_relay_result_invalid_payload">pacote inválido (vai tentar de novo)</string>
     <string name="mod_relay_result_failed">falhou ao postar (vai tentar de novo)</string>
+    <string name="mod_accessibility">Acessibilidade</string>
+    <string name="mod_reduce_motion">Reduzir animações</string>
+    <string name="mod_reduce_motion_description">GIFs e avatares animados ficam parados.</string>
 </resources>

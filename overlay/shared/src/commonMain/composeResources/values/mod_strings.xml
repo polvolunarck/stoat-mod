@@ -67,4 +67,7 @@
     <string name="mod_relay_result_decrypt_failed">could not decrypt (will retry)</string>
     <string name="mod_relay_result_invalid_payload">invalid packet (will retry)</string>
     <string name="mod_relay_result_failed">failed to post (will retry)</string>
+    <string name="mod_accessibility">Accessibility</string>
+    <string name="mod_reduce_motion">Reduce animations</string>
+    <string name="mod_reduce_motion_description">Animated GIFs and avatars stay still.</string>
 </resources>
