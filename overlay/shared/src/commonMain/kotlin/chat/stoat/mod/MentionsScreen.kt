@@ -279,27 +279,45 @@ private fun MentionRow(entry: MentionEntry, onClick: () -> Unit) {
     val where = listOfNotNull(entry.serverName, entry.channelName)
         .joinToString(" – ")
         .ifBlank { entry.channelName ?: "" }
+    // Autor nunca em branco: nome salvo pode vir vazio (masquerade sem
+    // nome) ou "Unknown" (autor fora do cache ao registrar).
+    val authorName = entry.authorName.takeIf { it.isNotBlank() && it != "Unknown" }
+        ?: StoatAPI.userCache[entry.authorId]?.let {
+            it.displayName?.takeIf { n -> n.isNotBlank() }
+                ?: it.username?.takeIf { n -> n.isNotBlank() }
+        }
+        ?: entry.authorName.ifBlank { "Unknown" }
+    val unread = !entry.read
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (unread) {
+                    Modifier.background(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        if (!entry.read) {
+        if (unread) {
             Box(
                 modifier = Modifier
-                    .padding(top = 18.dp)
-                    .size(8.dp)
+                    .padding(top = 16.dp)
+                    .size(10.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
         } else {
             Spacer(Modifier.width(16.dp))
         }
         UserAvatar(
-            username = entry.authorName,
+            username = authorName,
             userId = entry.authorId,
             avatar = entry.authorAvatarId?.let { AutumnResource(id = it) },
             size = 40.dp,
@@ -309,32 +327,56 @@ private fun MentionRow(entry: MentionEntry, onClick: () -> Unit) {
             Row(verticalAlignment = Alignment.Top) {
                 Text(
                     text = buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append(entry.authorName)
+                        withStyle(
+                            SpanStyle(
+                                fontWeight = if (unread) {
+                                    FontWeight.Bold
+                                } else {
+                                    FontWeight.SemiBold
+                                }
+                            )
+                        ) {
+                            append(authorName)
                         }
                         append(" ")
                         append(stringResource(Res.string.mod_mentions_mentioned_you))
                         if (where.isNotBlank()) {
                             append(" ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                            withStyle(
+                                SpanStyle(
+                                    fontWeight = if (unread) {
+                                        FontWeight.Bold
+                                    } else {
+                                        FontWeight.SemiBold
+                                    }
+                                )
+                            ) {
                                 append(where)
                             }
                             append(":")
                         }
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (entry.read) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal,
+                    ),
+                    color = if (unread) {
                         MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                     },
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = relativeTime(entry.messageId),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal,
+                    ),
+                    color = if (unread) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                    },
                 )
             }
             if (entry.content.isNotBlank()) {
@@ -344,13 +386,29 @@ private fun MentionRow(entry: MentionEntry, onClick: () -> Unit) {
                         modifier = Modifier
                             .width(3.dp)
                             .height(36.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
+                            .background(
+                                if (unread) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                }
+                            )
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = previewText(entry.content),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = if (unread) {
+                                FontWeight.SemiBold
+                            } else {
+                                FontWeight.Normal
+                            },
+                        ),
+                        color = if (unread) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                        },
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -450,17 +508,31 @@ private suspend fun loadMentions() {
         }
     }
 
-    // Quem saiu das não lidas do servidor já foi lido em outro lugar.
-    val unreadsLoaded = StoatAPI.unreads.isLoaded()
+    // Só marca lido com evidência positiva: o canal foi ackado até
+    // depois desta mensagem (last_id >= messageId) e ela não está mais
+    // na lista de menções do servidor. Antes, bastava a menção não
+    // aparecer na lista — mas sync que falha deixa a lista vazia com
+    // isLoaded=true, e abrir a tela marcava TUDO como lido pra sempre
+    // (sem ponto, sem texto forte: era o bug da #91).
+    val ackByChannel = StoatAPI.unreads.getAllUnreads()
+        .associate { it.id to it.last_id }
     val merged = (local.map { entry ->
-        if (unreadsLoaded && entry.messageId !in unreadByMessage && !entry.read) {
-            entry.copy(read = true)
-        } else {
-            entry
+        val ackedPast = ackByChannel[entry.channelId]
+            ?.let { it >= entry.messageId } == true
+        when {
+            // Ainda está nas não lidas do servidor e o canal não foi
+            // ackado até ela: é não lida de verdade — ressuscita quem
+            // o bug antigo marcou lido sem evidência. (Marcar todas
+            // como lidas acka o canal, então não ressuscita essas.)
+            entry.read && entry.messageId in unreadByMessage && !ackedPast ->
+                entry.copy(read = false)
+            !entry.read && entry.messageId !in unreadByMessage && ackedPast ->
+                entry.copy(read = true)
+            else -> entry
         }
     } + fetched).distinctBy { it.messageId }
 
-    MentionInbox.replaceAll(merged)
+    MentionInbox.replaceAll(repairAuthors(merged))
 }
 
 private suspend fun fetchMentionEntry(
@@ -484,10 +556,11 @@ private suspend fun fetchMentionEntry(
         messageId = messageId,
         channelId = channelId,
         authorId = authorId,
-        authorName = message.masquerade?.name
-            ?: author?.displayName
-            ?: author?.username
-            ?: "Unknown",
+        authorName = listOf(
+            message.masquerade?.name,
+            author?.displayName,
+            author?.username,
+        ).firstOrNull { !it.isNullOrBlank() } ?: "Unknown",
         authorAvatarId = author?.avatar?.id,
         serverId = channel?.server,
         serverName = server?.name,
@@ -516,5 +589,41 @@ private suspend fun markAllMentionsRead() {
     MentionInbox.markAllRead()
     latestByChannel.forEach { (channelId, messageId) ->
         runCatching { StoatAPI.unreads.markAsRead(channelId, messageId) }
+    }
+}
+
+/**
+ * Repara entradas antigas sem nome de autor (vazio de masquerade ou
+ * "Unknown" de autor fora do cache ao registrar): busca o usuário,
+ * limitado, e grava nome/avatar de verdade.
+ */
+private suspend fun repairAuthors(
+    entries: List<MentionEntry>,
+): List<MentionEntry> {
+    val brokenIds = entries
+        .filter { it.authorName.isBlank() || it.authorName == "Unknown" }
+        .map { it.authorId }
+        .distinct()
+        .take(20)
+    if (brokenIds.isEmpty()) return entries
+    val users = coroutineScope {
+        brokenIds.chunked(10).flatMap { batch ->
+            batch.map { id ->
+                async { id to runCatching { getOrFetchUser(id) }.getOrNull() }
+            }.awaitAll()
+        }.toMap()
+    }
+    return entries.map { entry ->
+        val user = users[entry.authorId] ?: return@map entry
+        val name = listOf(user.displayName, user.username)
+            .firstOrNull { !it.isNullOrBlank() }
+        if (name == null && entry.authorAvatarId != null) {
+            entry
+        } else {
+            entry.copy(
+                authorName = name ?: entry.authorName.ifBlank { "Unknown" },
+                authorAvatarId = entry.authorAvatarId ?: user.avatar?.id,
+            )
+        }
     }
 }

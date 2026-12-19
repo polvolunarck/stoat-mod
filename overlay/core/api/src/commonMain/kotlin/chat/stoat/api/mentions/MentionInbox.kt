@@ -165,10 +165,11 @@ object MentionInbox {
                 messageId = messageId,
                 channelId = channelId,
                 authorId = authorId,
-                authorName = masqueradeName
-                    ?: author?.displayName
-                    ?: author?.username
-                    ?: "Unknown",
+                authorName = listOf(
+                    masqueradeName,
+                    author?.displayName,
+                    author?.username,
+                ).firstOrNull { !it.isNullOrBlank() } ?: "Unknown",
                 authorAvatarId = author?.avatar?.id,
                 serverId = channel?.server,
                 serverName = server?.name,
