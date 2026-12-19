@@ -301,6 +301,13 @@ fun BotsScreen(navigator: Navigator) {
                             )
                         },
                     )
+                    ModAvatarPickerRow { avatarId ->
+                        scope.launch {
+                            runCatching { chat.stoat.api.routes.bots.editBotAvatar(bot.id, avatarId) }
+                                .onSuccess { message = savedText }
+                                .onFailure { message = it.message }
+                        }
+                    }
                     ListItem(
                         headlineContent = {
                             Text(stringResource(Res.string.mod_bots_change_username))

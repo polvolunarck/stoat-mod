@@ -67,3 +67,15 @@ suspend fun deleteChannelWebhook(webhook: ChannelWebhook) {
     StoatHttp.delete("/webhooks/${webhook.id}/${webhook.token}".api())
         .ensureSuccess("delete webhook")
 }
+
+// Karma (paridade web): avatar do webhook.
+@Serializable
+private data class WebhookAvatarBody(val avatar: String)
+
+suspend fun editChannelWebhookAvatar(webhook: ChannelWebhook, avatarId: String): ChannelWebhook {
+    val body = StoatHttp.patch("/webhooks/${webhook.id}/${webhook.token}".api()) {
+        setBody(WebhookAvatarBody(avatarId))
+        contentType(ContentType.Application.Json)
+    }.ensureSuccess("edit webhook avatar")
+    return StoatJson.decodeFromString(ChannelWebhook.serializer(), body)
+}

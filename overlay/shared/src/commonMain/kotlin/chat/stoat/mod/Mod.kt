@@ -40,6 +40,58 @@ object Mod {
     var alwaysShowSendButton by mutableStateOf(false)
     var onAlwaysShowSendButtonChanged: ((Boolean) -> Unit)? = null
 
+    // Karma (paridade web): preferências persistidas via AppMod.
+    var onPrefChanged: ((String, Any) -> Unit)? = null
+    var compactMode by mutableStateOf(false)
+    var messageFontScale by mutableStateOf(1f)
+    var groupSpacingDp by mutableStateOf(10f)
+    var showUnreadConversations by mutableStateOf(true)
+    var copyIdInMenus by mutableStateOf(true)
+    var gifTapToPlay by mutableStateOf(false)
+    var dateFormat by mutableStateOf("dd/MM/yyyy")
+    var timeFormat24h by mutableStateOf(true)
+    var soundMessage by mutableStateOf(true)
+    var soundMute by mutableStateOf(true)
+    var soundDeafen by mutableStateOf(true)
+    var soundJoinLeave by mutableStateOf(true)
+    var soundStream by mutableStateOf(true)
+    var noiseSuppression by mutableStateOf(true)
+    var echoCancellation by mutableStateOf(true)
+    var autoGain by mutableStateOf(true)
+    var pushToTalk by mutableStateOf(false)
+    var screenShareQuality by mutableStateOf("720p")
+    var accentColor: String
+        get() = ModThemePrefs.accentColor
+        set(value) { ModThemePrefs.accentColor = value }
+    var contrast: String
+        get() = ModThemePrefs.contrast
+        set(value) { ModThemePrefs.contrast = value }
+
+    fun setPref(key: String, value: Any) {
+        when (key) {
+            "compactMode" -> compactMode = value as Boolean
+            "messageFontScale" -> messageFontScale = value as Float
+            "groupSpacingDp" -> groupSpacingDp = value as Float
+            "showUnreadConversations" -> showUnreadConversations = value as Boolean
+            "copyIdInMenus" -> copyIdInMenus = value as Boolean
+            "gifTapToPlay" -> gifTapToPlay = value as Boolean
+            "dateFormat" -> dateFormat = value as String
+            "timeFormat24h" -> timeFormat24h = value as Boolean
+            "soundMessage" -> soundMessage = value as Boolean
+            "soundMute" -> soundMute = value as Boolean
+            "soundDeafen" -> soundDeafen = value as Boolean
+            "soundJoinLeave" -> soundJoinLeave = value as Boolean
+            "soundStream" -> soundStream = value as Boolean
+            "noiseSuppression" -> noiseSuppression = value as Boolean
+            "echoCancellation" -> echoCancellation = value as Boolean
+            "autoGain" -> autoGain = value as Boolean
+            "pushToTalk" -> pushToTalk = value as Boolean
+            "screenShareQuality" -> screenShareQuality = value as String
+            "accentColor" -> accentColor = value as String
+            "contrast" -> contrast = value as String
+        }
+        onPrefChanged?.invoke(key, value)
+    }
 }
 
 interface ModUi {

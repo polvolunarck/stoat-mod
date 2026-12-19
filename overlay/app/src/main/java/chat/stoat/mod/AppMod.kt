@@ -29,6 +29,36 @@ object AppMod {
         Mod.onAlwaysShowSendButtonChanged = {
             prefs.edit().putBoolean("alwaysShowSendButton", it).apply()
         }
+        // Karma (paridade web): preferências genéricas persistidas.
+        Mod.compactMode = prefs.getBoolean("compactMode", false)
+        Mod.messageFontScale = prefs.getFloat("messageFontScale", 1f)
+        Mod.groupSpacingDp = prefs.getFloat("groupSpacingDp", 10f)
+        Mod.showUnreadConversations = prefs.getBoolean("showUnreadConversations", true)
+        Mod.copyIdInMenus = prefs.getBoolean("copyIdInMenus", true)
+        Mod.gifTapToPlay = prefs.getBoolean("gifTapToPlay", false)
+        Mod.dateFormat = prefs.getString("dateFormat", "dd/MM/yyyy") ?: "dd/MM/yyyy"
+        Mod.timeFormat24h = prefs.getBoolean("timeFormat24h", true)
+        Mod.soundMessage = prefs.getBoolean("soundMessage", true)
+        Mod.soundMute = prefs.getBoolean("soundMute", true)
+        Mod.soundDeafen = prefs.getBoolean("soundDeafen", true)
+        Mod.soundJoinLeave = prefs.getBoolean("soundJoinLeave", true)
+        Mod.soundStream = prefs.getBoolean("soundStream", true)
+        Mod.noiseSuppression = prefs.getBoolean("noiseSuppression", true)
+        Mod.echoCancellation = prefs.getBoolean("echoCancellation", true)
+        Mod.autoGain = prefs.getBoolean("autoGain", true)
+        Mod.pushToTalk = prefs.getBoolean("pushToTalk", false)
+        Mod.screenShareQuality = prefs.getString("screenShareQuality", "720p") ?: "720p"
+        Mod.accentColor = prefs.getString("accentColor", "default") ?: "default"
+        Mod.contrast = prefs.getString("contrast", "normal") ?: "normal"
+        Mod.onPrefChanged = { key, value ->
+            val e = prefs.edit()
+            when (value) {
+                is Boolean -> e.putBoolean(key, value)
+                is Float -> e.putFloat(key, value)
+                is String -> e.putString(key, value)
+            }
+            e.apply()
+        }
         Mod.onLogout = {
             // stoat-mod (relay): logout tira inscrição/registro e rotaciona
             // as chaves; serviço permanente para na hora, como antes.

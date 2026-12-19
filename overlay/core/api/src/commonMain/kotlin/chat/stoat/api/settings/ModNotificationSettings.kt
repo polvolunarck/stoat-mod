@@ -49,4 +49,12 @@ object ModNotificationSettings {
         }
         SyncedSettings.updateNotifications(current.copy(server = nextServer))
     }
+
+    // Karma (paridade web): nível de notificação por canal.
+    suspend fun setChannelLevel(channelId: String, level: String?) {
+        val current: NotificationSettings = SyncedSettings.notifications
+        val nextChannel = current.channel.toMutableMap()
+        if (level == null) nextChannel.remove(channelId) else nextChannel[channelId] = level
+        SyncedSettings.updateNotifications(current.copy(channel = nextChannel))
+    }
 }

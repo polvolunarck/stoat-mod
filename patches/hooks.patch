@@ -1345,11 +1345,12 @@ diff --git a/shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt b/shared/s
 index 592aba2d..862c25ed 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt
-@@ -79,6 +79,9 @@ import chat.stoat.screens.chat.ChannelMessageJump
+@@ -79,6 +79,10 @@ import chat.stoat.screens.chat.ChannelMessageJump
  import chat.stoat.screens.chat.ChannelPinsScreen
  import chat.stoat.screens.chat.ChannelSearchScreen
  import chat.stoat.screens.chat.ChatRouterScreen
 +import chat.stoat.mod.BotsScreen
++import chat.stoat.mod.ModVoiceSettingsScreen
 +import chat.stoat.mod.MentionsScreen
 +import chat.stoat.mod.WebhooksScreen
  import chat.stoat.screens.chat.standalone.CatchUpScreen
@@ -1375,21 +1376,24 @@ index 592aba2d..862c25ed 100644
                                  ChannelScreen(
                                      channelId = key.channelId,
                                      onToggleDrawer = {},
-@@ -373,6 +389,9 @@ fun AppEntrypoint(
+@@ -373,6 +389,11 @@ fun AppEntrypoint(
  
                          entry<Route.CatchUp> { CatchUpScreen(navigator) }
  
 +                        // stoat-mod: caixa de menções
 +                        entry<Route.Mentions> { MentionsScreen(navigator) }
 +
++                        entry<Route.QuickSwitch> { chat.stoat.mod.ModQuickSwitchScreen(navigator) }
++
                          entry<Route.CreateGroup> { CreateGroupScreen(navigator) }
  
                          entry<Route.Discover> { DiscoverScreen(navigator) }
-@@ -382,6 +401,7 @@ fun AppEntrypoint(
+@@ -382,6 +401,8 @@ fun AppEntrypoint(
                              detail<Route.Settings.Account> { _, nav -> AccountSettingsScreen(nav) }
                              detail<Route.Settings.Profile> { _, nav -> ProfileSettingsScreen(nav) }
                              detail<Route.Settings.Sessions> { _, nav -> SessionSettingsScreen(nav) }
 +                            detail<Route.Settings.Bots> { _, nav -> BotsScreen(nav) }
++                            detail<Route.Settings.Voice> { _, nav -> ModVoiceSettingsScreen(nav) }
                              detail<Route.Settings.Appearance> { _, nav ->
                                  AppearanceSettingsScreen(
                                      nav
@@ -1543,22 +1547,27 @@ diff --git a/shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt b/share
 index 7c90976c..7580a6be 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt
-@@ -40,6 +40,9 @@ sealed interface Route : NavKey {
+@@ -40,6 +40,12 @@ sealed interface Route : NavKey {
      }
  
      @Serializable data object CatchUp : Route
 +
 +    // stoat-mod: caixa de menções
 +    @Serializable data object Mentions : Route
++
++    // Karma (paridade web): troca rápida
++    @Serializable data object QuickSwitch : Route
      @Serializable data object CreateGroup : Route
      @Serializable data object Discover : Route
  
-@@ -50,6 +53,8 @@ sealed interface Route : NavKey {
+@@ -50,6 +53,10 @@ sealed interface Route : NavKey {
          @Serializable data object AccountMfa : Settings
          @Serializable data object Profile : Settings
          @Serializable data object Sessions : Settings
 +        // Karma: aba de Bots (como no Stoat web)
 +        @Serializable data object Bots : Settings
++        // Karma: Voz e Vídeo (como no Stoat web)
++        @Serializable data object Voice : Settings
          @Serializable data object Appearance : Settings
          @Serializable data object Chat : Settings
          @Serializable data object Notifications : Settings
@@ -1923,12 +1932,13 @@ index d3cbcd0d..fe8c4721 100644
  import chat.stoat.persistence.KVStorage
  import chat.stoat.platform.InviteLinks
  import chat.stoat.shared.resources.Res
-@@ -41,6 +42,8 @@ import chat.stoat.shared.resources.about
+@@ -41,6 +42,9 @@ import chat.stoat.shared.resources.about
  import chat.stoat.shared.resources.back
  import chat.stoat.shared.resources.logout
  import chat.stoat.shared.resources.settings
 +import chat.stoat.shared.resources.mod_bots
 +import chat.stoat.shared.resources.mod_bots_description
++import chat.stoat.shared.resources.mod_voice_settings
  import chat.stoat.shared.resources.settings_account
  import chat.stoat.shared.resources.settings_appearance
  import chat.stoat.shared.resources.settings_category_account
@@ -1957,7 +1967,7 @@ index d3cbcd0d..fe8c4721 100644
                          headlineContent = { Text(text = stringResource(Res.string.settings_sessions)) },
                          leadingContent = {
                              SettingsIcon {
-@@ -175,6 +176,25 @@ fun SettingsScreen(
+@@ -175,6 +176,42 @@ fun SettingsScreen(
                              .testTag("settings_view_sessions")
                              .clickable { navigator.navigate(Route.Settings.Sessions) }
                      )
@@ -1980,13 +1990,32 @@ index d3cbcd0d..fe8c4721 100644
 +                            .testTag("settings_view_bots")
 +                            .clickable { navigator.navigate(Route.Settings.Bots) }
 +                    )
++                    Spacer(Modifier.height(2.dp))
++                    // Karma: Voz e Vídeo (como no Stoat web)
++                    SettingsListItem(
++                        headlineContent = { Text(text = stringResource(Res.string.mod_voice_settings)) },
++                        leadingContent = {
++                            SettingsIcon {
++                                Icon(
++                                    painter = StoatIcons.VoiceChannel.painter(),
++                                    contentDescription = null,
++                                )
++                            }
++                        },
++                        detailRoute = Route.Settings.Voice,
++                        modifier = Modifier
++                            .testTag("settings_view_voice")
++                            .clickable { navigator.navigate(Route.Settings.Voice) }
++                    )
  
                      ListHeader {
                          Text(stringResource(Res.string.settings_category_general))
-@@ -339,22 +359,6 @@ fun SettingsScreen(
+@@ -339,22 +376,8 @@ fun SettingsScreen(
                              .clickable { navigator.navigate(Route.Changelog("latest")) }
                      )
                      Spacer(Modifier.height(2.dp))
++                    // Karma: links do web (feedback, fonte, termos...)
++                    chat.stoat.mod.ModSettingsLinks(openInvite)
 -                    SettingsListItem(
 -                        headlineContent = { Text(text = stringResource(Res.string.settings_feedback)) },
 -                        supportingContent = { Text(text = stringResource(Res.string.settings_feedback_description)) },
@@ -2217,7 +2246,7 @@ index 1b5e8808..3818c56a 100644
  import chat.stoat.shared.resources.settings_appearance
  import chat.stoat.shared.resources.settings_appearance_avatar_shape
  import chat.stoat.shared.resources.settings_appearance_avatar_shape_description
-@@ -414,6 +419,55 @@ fun AppearanceSettingsScreen(
+@@ -414,6 +419,57 @@ fun AppearanceSettingsScreen(
                      Text(stringResource(Res.string.settings_appearance_message_composer_blur))
                  }
  
@@ -2269,6 +2298,8 @@ index 1b5e8808..3818c56a 100644
 +                        )
 +                    }
 +                }
++                // Karma (paridade web): compacto, tamanho, espaçamento, etc.
++                chat.stoat.mod.ModAppearanceParitySection()
 +
                  ListHeader {
                      Text(stringResource(Res.string.settings_appearance_typeface))
@@ -2815,3 +2846,556 @@ index 2144c011..7fc38e62 100644
                      if (showDelete) {
                          Spacer(Modifier.height(2.dp))
                          SettingsListItem(
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
+index a01a3b1c..2516b194 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
+@@ -271,7 +271,8 @@ fun Message(
+ 
+     Column(modifier.animateContentSize()) {
+         if (message.tail == false) {
+-            Spacer(modifier = Modifier.height(10.dp))
++            // Karma (paridade web): espaçamento de grupo / compacto
++            Spacer(modifier = Modifier.height(if (chat.stoat.mod.Mod.compactMode) 2.dp else chat.stoat.mod.Mod.groupSpacingDp.dp))
+         }
+ 
+         if (authorIsBlocked) {
+@@ -302,7 +303,7 @@ fun Message(
+ 
+                         Text(
+                             text = stringResource(Res.string.message_blocked),
+-                            fontSize = 12.sp,
++                            fontSize = (12 * chat.stoat.mod.Mod.messageFontScale).sp,
+                             color = LocalContentColor.current.copy(alpha = 0.5f),
+                             fontStyle = FontStyle.Italic
+                         )
+@@ -358,7 +359,7 @@ fun Message(
+                         .padding(horizontal = 10.dp)
+                         .fillMaxWidth()
+                 ) {
+-                    if (message.tail == false) {
++                    if (message.tail == false && !chat.stoat.mod.Mod.compactMode) {
+                         Column {
+                             Spacer(modifier = Modifier.height(4.dp))
+                             UserAvatar(
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
+index a01a3b1c..3aeed2be 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
+@@ -486,13 +486,13 @@ fun Message(
+                                     ChatMarkdown(
+                                         mdAst,
+                                         serverId = StoatAPI.channelCache[message.channel]?.server,
+-                                        fontSizeMultiplier = fontSizeMultiplier,
++                                        fontSizeMultiplier = fontSizeMultiplier * chat.stoat.mod.Mod.messageFontScale,
+                                     )
+                                 } else {
+                                     ChatMarkdown(
+                                         content = content,
+                                         serverId = StoatAPI.channelCache[message.channel]?.server,
+-                                        fontSizeMultiplier = fontSizeMultiplier,
++                                        fontSizeMultiplier = fontSizeMultiplier * chat.stoat.mod.Mod.messageFontScale,
+                                     )
+                                 }
+                             }
+diff --git a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt b/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
+index 87b0b7bd..c2a85714 100644
+--- a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
++++ b/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
+@@ -79,6 +79,7 @@ import chat.stoat.core.designsystem.icons.StoatIcons
+ import chat.stoat.core.designsystem.icons.painter
+ import chat.stoat.core.model.util.UserVoiceState
+ import chat.stoat.shared.resources.Res
++import chat.stoat.shared.resources.mod_ptt_hold
+ import chat.stoat.shared.resources.unknown
+ import chat.stoat.shared.resources.voice_action_deafen
+ import chat.stoat.shared.resources.voice_action_disconnect
+@@ -639,6 +640,26 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
+                     }
+                 }
+             }
++            // Karma (paridade web): botão segurar para falar
++            if (chat.stoat.mod.Mod.pushToTalk) {
++                Button(
++                    onClick = {},
++                    modifier = Modifier
++                        .padding(horizontal = 16.dp)
++                        .height(56.dp)
++                        .androidx.compose.ui.input.pointer.pointerInput(Unit) {
++                            androidx.compose.foundation.gestures.detectTapGestures(
++                                onPress = {
++                                    VoiceCallManager.setPushToTalkHeld(true)
++                                    tryAwaitRelease()
++                                    VoiceCallManager.setPushToTalkHeld(false)
++                                }
++                            )
++                        },
++                ) {
++                    Text(stringResource(Res.string.mod_ptt_hold))
++                }
++            }
+             HorizontalFloatingToolbar(
+                 expanded = true,
+                 shape = RoundedCornerShape(
+diff --git a/app/src/main/java/chat/stoat/composables/voice/VoiceSoundPlayer.kt b/app/src/main/java/chat/stoat/composables/voice/VoiceSoundPlayer.kt
+index 51a1f4c8..8b9bb445 100644
+--- a/app/src/main/java/chat/stoat/composables/voice/VoiceSoundPlayer.kt
++++ b/app/src/main/java/chat/stoat/composables/voice/VoiceSoundPlayer.kt
+@@ -57,6 +57,14 @@ internal class VoiceSoundPlayer(context: Context) {
+     }
+ 
+     fun play(sound: VoiceSound) {
++        // Karma (paridade web): sons configuráveis
++        val enabled = when (sound) {
++            VoiceSound.MUTE, VoiceSound.UNMUTE -> chat.stoat.mod.Mod.soundMute
++            VoiceSound.DEAFEN, VoiceSound.UNDEAFEN -> chat.stoat.mod.Mod.soundDeafen
++            VoiceSound.USER_JOIN, VoiceSound.USER_LEAVE -> chat.stoat.mod.Mod.soundJoinLeave
++            VoiceSound.STREAM_START, VoiceSound.STREAM_END -> chat.stoat.mod.Mod.soundStream
++        }
++        if (!enabled) return
+         val soundId = soundIds.getValue(sound)
+         if (soundId in loadedSoundIds) {
+             playLoaded(sound)
+diff --git a/app/src/main/java/chat/stoat/voice/VoiceCallManager.kt b/app/src/main/java/chat/stoat/voice/VoiceCallManager.kt
+index 007bfc92..da28b82e 100644
+--- a/app/src/main/java/chat/stoat/voice/VoiceCallManager.kt
++++ b/app/src/main/java/chat/stoat/voice/VoiceCallManager.kt
+@@ -32,6 +32,7 @@ import io.livekit.android.RoomOptions
+ import io.livekit.android.events.RoomEvent
+ import io.livekit.android.room.Room
+ import io.livekit.android.room.participant.RemoteParticipant
++import io.livekit.android.room.track.LocalAudioTrackOptions
+ import io.livekit.android.room.track.LocalVideoTrackOptions
+ import io.livekit.android.room.track.RemoteAudioTrack
+ import io.livekit.android.room.track.ScreenSharePresets
+@@ -242,9 +243,19 @@ object VoiceCallManager {
+         val newRoom = LiveKit.create(
+             context.applicationContext,
+             RoomOptions(
++                // Karma (paridade web): processamento de voz + qualidade padrão
++                audioTrackCaptureDefaults = LocalAudioTrackOptions(
++                    noiseSuppression = chat.stoat.mod.Mod.noiseSuppression,
++                    echoCancellation = chat.stoat.mod.Mod.echoCancellation,
++                    autoGainControl = chat.stoat.mod.Mod.autoGain,
++                ),
+                 screenShareTrackCaptureDefaults = LocalVideoTrackOptions(
+                     isScreencast = true,
+-                    captureParams = ScreenSharePresets.H720_FPS30.capture
++                    captureParams = when (chat.stoat.mod.Mod.screenShareQuality) {
++                        "480p" -> ScreenSharePresets.H480_FPS30.capture
++                        "1080p" -> ScreenSharePresets.H1080_FPS30.capture
++                        else -> ScreenSharePresets.H720_FPS30.capture
++                    }
+                 )
+             )
+         )
+@@ -259,7 +270,7 @@ object VoiceCallManager {
+             val connection = fetchVoiceToken(channelId) ?: return@launch
+             try {
+                 newRoom.connect(connection.url, connection.token)
+-                newRoom.localParticipant.setMicrophoneEnabled(true)
++                newRoom.localParticipant.setMicrophoneEnabled(!chat.stoat.mod.Mod.pushToTalk)
+             } catch (e: Exception) {
+                 Logger.withTag("VoiceCallManager").e { "Could not connect to LiveKit room\n" + e.stackTraceToString() }
+                 errorResource = Res.string.voice_error_generic
+@@ -297,6 +308,12 @@ object VoiceCallManager {
+         OngoingCallService.stop(context)
+     }
+ 
++    // Karma (paridade web): apertar para falar (segurar botão na tela)
++    fun setPushToTalkHeld(held: Boolean) {
++        val room = room ?: return
++        scope.launch { room.localParticipant.setMicrophoneEnabled(held) }
++    }
++
+     fun toggleMicrophone() {
+         val room = room ?: return
+         val isMicOn = room.localParticipant.isMicrophoneEnabled
+diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Channel.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Channel.kt
+index 6afaed55..3b5d17f5 100644
+--- a/core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Channel.kt
++++ b/core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Channel.kt
+@@ -247,6 +247,7 @@ suspend fun patchChannel(
+     banner: String? = null,
+     remove: List<String>? = null,
+     nsfw: Boolean? = null,
++    slowmode: Long? = null,
+     pure: Boolean = false
+ ) {
+     val body = mutableMapOf<String, JsonElement>()
+@@ -275,6 +276,11 @@ suspend fun patchChannel(
+         body["nsfw"] = StoatJson.encodeToJsonElement(Boolean.serializer(), nsfw)
+     }
+ 
++    // Karma (paridade web): slowmode do canal
++    if (slowmode != null) {
++        body["slowmode"] = StoatJson.encodeToJsonElement(Long.serializer(), slowmode)
++    }
++
+     val response = StoatHttp.patch("/channels/$channelId".api()) {
+         contentType(ContentType.Application.Json)
+         setBody(
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt b/shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt
+index 592aba2d..ce1e0ed0 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt
+@@ -470,6 +470,9 @@ fun AppEntrypoint(
+                                     key.serverId
+                                 )
+                             }
++                            detail<Route.ServerSettings.Members> { key, nav ->
++                                chat.stoat.mod.ModMembersScreen(nav, key.serverId)
++                            }
+                             detail<Route.ServerSettings.Bans> { key, nav ->
+                                 ServerSettingsBans(
+                                     nav,
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt b/shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt
+index 7c90976c..ee881071 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt
+@@ -80,6 +80,8 @@ sealed interface Route : NavKey {
+         @Serializable data class Emojis(override val serverId: String) : ServerSettings
+         @Serializable data class Invites(override val serverId: String) : ServerSettings
+         @Serializable data class Bans(override val serverId: String) : ServerSettings
++        // Karma (paridade web): painel de membros
++        @Serializable data class Members(override val serverId: String) : ServerSettings
+         @Serializable data class Channels(override val serverId: String) : ServerSettings
+         @Serializable data class Roles(override val serverId: String) : ServerSettings
+         @Serializable data class RoleEditor(override val serverId: String, val roleId: String) : ServerSettings
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/channel/ChannelSettingsOverview.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/channel/ChannelSettingsOverview.kt
+index 9bce01ec..2a9f32d3 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/channel/ChannelSettingsOverview.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/channel/ChannelSettingsOverview.kt
+@@ -328,6 +328,8 @@ fun ChannelSettingsOverview(
+                     ListHeader {
+                         Text(stringResource(Res.string.channel_settings_overview_info))
+                     }
++                    // Karma (paridade web): slowmode
++                    chat.stoat.mod.ModSlowmodeRow(channelId)
+ 
+                     Box(
+                         contentAlignment = Alignment.Center,
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt
+index a5032159..0fe2ae72 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt
+@@ -66,7 +66,7 @@ import kotlinx.coroutines.launch
+ import org.jetbrains.compose.resources.StringResource
+ import org.jetbrains.compose.resources.stringResource
+ 
+-private const val MEMBERS_PANEL_ACCESSIBLE = false
++private const val MEMBERS_PANEL_ACCESSIBLE = true // Karma: painel de membros (web)
+ 
+ @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+ @Composable
+@@ -228,6 +228,9 @@ fun ServerSettingsHome(
+             )
+         }
+ 
++        // Karma (paridade web): Discover do servidor
++        chat.stoat.mod.ModServerDiscoverSection(serverId)
++
+         if (ServerSettingsOption.DeleteServer in options) {
+             Spacer(Modifier.height(16.dp))
+             ServerSettingsOptionRow(
+@@ -306,7 +309,8 @@ private fun ServerSettingsOption.route(serverId: String): NavKey? = when (this)
+     ServerSettingsOption.Roles -> Route.ServerSettings.Roles(serverId)
+     ServerSettingsOption.Invites -> Route.ServerSettings.Invites(serverId)
+     ServerSettingsOption.Bans -> Route.ServerSettings.Bans(serverId)
+-    ServerSettingsOption.Members, ServerSettingsOption.DeleteServer -> null
++    ServerSettingsOption.Members -> Route.ServerSettings.Members(serverId)
++    ServerSettingsOption.DeleteServer -> null
+ }
+ 
+ private val ServerSettingsOption.stringResource: StringResource
+diff --git a/core/model/src/commonMain/kotlin/chat/stoat/core/model/schemas/Invites.kt b/core/model/src/commonMain/kotlin/chat/stoat/core/model/schemas/Invites.kt
+index a422469d..959afa33 100644
+--- a/core/model/src/commonMain/kotlin/chat/stoat/core/model/schemas/Invites.kt
++++ b/core/model/src/commonMain/kotlin/chat/stoat/core/model/schemas/Invites.kt
+@@ -54,4 +54,7 @@ data class ServerInvite(
+     val server: String,
+     val creator: String,
+     val channel: String,
++    // Karma (paridade web): usos/expiração do convite
++    val uses: Long? = null,
++    val expires: String? = null,
+ )
+diff --git a/shared/src/androidMain/kotlin/chat/stoat/composables/chat/MessageTime.android.kt b/shared/src/androidMain/kotlin/chat/stoat/composables/chat/MessageTime.android.kt
+index 1a4dc1e8..9b68df64 100644
+--- a/shared/src/androidMain/kotlin/chat/stoat/composables/chat/MessageTime.android.kt
++++ b/shared/src/androidMain/kotlin/chat/stoat/composables/chat/MessageTime.android.kt
+@@ -22,8 +22,12 @@ actual fun formatLongAsTime(time: Long): String {
+         }
+         "$relativeDate $relativeTime"
+     } else {
+-        val absoluteDate = DateFormat.getDateInstance(DateFormat.SHORT).format(date)
+-        val absoluteTime = DateFormat.getTimeInstance(DateFormat.SHORT).format(date)
++        // Karma (paridade web): formato de data/hora configurável
++        val absoluteDate = java.text.SimpleDateFormat(chat.stoat.mod.Mod.dateFormat, java.util.Locale.getDefault()).format(date)
++        val absoluteTime = java.text.SimpleDateFormat(
++            if (chat.stoat.mod.Mod.timeFormat24h) "HH:mm" else "h:mm a",
++            java.util.Locale.getDefault()
++        ).format(date)
+ 
+         "$absoluteDate $absoluteTime"
+     }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEmbed.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEmbed.kt
+index fce3193c..23d150de 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEmbed.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEmbed.kt
+@@ -122,6 +122,7 @@ fun GifboxEmbed(
+     onLongClick: () -> Unit,
+     modifier: Modifier = Modifier,
+ ) {
++    var tapped by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+     val video = embed.video?.takeIf { !it.url.isNullOrBlank() }
+     val image = embed.image?.takeIf { !it.url.isNullOrBlank() }
+     if (video == null && image == null) return
+@@ -139,7 +140,13 @@ fun GifboxEmbed(
+             .clip(MaterialTheme.shapes.medium)
+             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+             .semantics { embed.title?.let { contentDescription = it } }
+-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
++            .combinedClickable(
++                onClick = {
++                    // Karma (paridade web): GIF parado até tocar
++                    if (chat.stoat.mod.Mod.gifTapToPlay && !tapped) tapped = true else onClick()
++                },
++                onLongClick = onLongClick
++            )
+ 
+         if (video != null) {
+             val proxied = !GifboxEmbeds.isGifbox(embed)
+@@ -159,7 +166,7 @@ fun GifboxEmbed(
+                 url = asJanuaryProxyUrl(image.url!!),
+                 description = embed.title,
+                 contentScale = ContentScale.Crop,
+-                allowAnimation = !chat.stoat.mod.Mod.reduceMotion,
++                allowAnimation = !chat.stoat.mod.Mod.reduceMotion && (!chat.stoat.mod.Mod.gifTapToPlay || tapped),
+                 modifier = mediaModifier,
+             )
+         }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SessionSettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SessionSettingsScreen.kt
+index ef509283..1dec4af2 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SessionSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SessionSettingsScreen.kt
+@@ -210,6 +210,7 @@ fun SessionSettingsScreen(
+                                     onLogout = {},
+                                     modifier = Modifier.padding(horizontal = 8.dp)
+                                 )
++                                chat.stoat.mod.ModRenameSessionRow(it.id, it.name)
+                                 Spacer(Modifier.height(8.dp))
+                             }
+                         } ?: run {
+@@ -287,6 +288,7 @@ fun SessionSettingsScreen(
+                                 },
+                                 modifier = Modifier.padding(horizontal = 8.dp)
+                             )
++                            chat.stoat.mod.ModRenameSessionRow(item.id, item.name)
+                             Spacer(Modifier.height(16.dp))
+                         }
+                     }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsInvites.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsInvites.kt
+index 86155f33..5c5a9052 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsInvites.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsInvites.kt
+@@ -587,6 +587,18 @@ private fun InviteListItem(
+                 maxLines = 1,
+                 overflow = TextOverflow.Ellipsis,
+             )
++            if (invite.uses != null || invite.expires != null) {
++                Text(
++                    text = listOfNotNull(
++                        invite.uses?.let { "$it uses" },
++                        invite.expires?.let { "expires $it" },
++                    ).joinToString(" · "),
++                    color = MaterialTheme.colorScheme.onSurfaceVariant,
++                    style = MaterialTheme.typography.bodyMedium,
++                    maxLines = 1,
++                    overflow = TextOverflow.Ellipsis,
++                )
++            }
+             Text(
+                 text = invite.id,
+                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .7f),
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ServerRail.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ServerRail.kt
+index 8bc17a6a..d1d3d1f9 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ServerRail.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ServerRail.kt
+@@ -218,7 +218,8 @@ fun ServerRailIcon(
+     modifier: Modifier = Modifier,
+     foldTarget: Boolean = false,
+ ) {
+-    val hasUnread = server.id?.let { StoatAPI.unreads.serverHasUnread(it) } ?: false
++    val hasUnread = chat.stoat.mod.Mod.showUnreadConversations &&
++        (server.id?.let { StoatAPI.unreads.serverHasUnread(it) } ?: false)
+     val voiceParticipants = server.channels.orEmpty().flatMap { channelId ->
+         StoatAPI.voiceStateCache[channelId]?.participants.orEmpty()
+     }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/LanguagePickerSettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/LanguagePickerSettingsScreen.kt
+index e413a988..a9148cd8 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/LanguagePickerSettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/LanguagePickerSettingsScreen.kt
+@@ -28,6 +28,7 @@ import chat.stoat.navigation.Navigator
+ import chat.stoat.platform.AppLanguage
+ import chat.stoat.platform.AppLanguages
+ import chat.stoat.shared.resources.Res
++import chat.stoat.shared.resources.mod_contribute_language
+ import chat.stoat.shared.resources.back
+ import chat.stoat.shared.resources.settings_language
+ import chat.stoat.shared.resources.settings_language_auto
+@@ -153,6 +154,17 @@ fun LanguagePickerSettingsScreen(
+                     )
+                 }
+             }
++            item(key = "contribute") {
++                // Karma (paridade web): contribuir com tradução
++                val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
++                ListItem(
++                    modifier = Modifier.clickable {
++                        uriHandler.openUri("https://translate.stoat.chat")
++                    }
++                ) {
++                    Text(stringResource(chat.stoat.shared.resources.Res.string.mod_contribute_language))
++                }
++            }
+         }
+     }
+ }
+\ No newline at end of file
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt
+index d3cbcd0d..756e4b9c 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt
+@@ -122,6 +122,11 @@ fun SettingsScreen(
+                         .fillMaxSize()
+                         .padding(bottom = 10.dp)
+                 ) {
++                    // Karma (paridade web): cartão de conta
++                    chat.stoat.mod.ModAccountCard {
++                        navigator.navigate(Route.Settings.Account)
++                    }
++                    chat.stoat.mod.ModAccountSwitcher(navigator)
+                     ListHeader {
+                         Text(stringResource(Res.string.settings_category_account))
+                     }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/sheets/MessageContextSheet.kt b/shared/src/commonMain/kotlin/chat/stoat/sheets/MessageContextSheet.kt
+index 9e5c0aa0..b21c19dd 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/sheets/MessageContextSheet.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/sheets/MessageContextSheet.kt
+@@ -220,7 +220,11 @@ fun MessageContextSheet(
+                     }
+                 )
+ 
+-                SheetButton(
++                // Karma (paridade web): reações e arquivo
++                chat.stoat.mod.ModMessageMenuExtras(message, onHideSheet)
++
++                // Karma (paridade web): Copy ID configurável
++                if (chat.stoat.mod.Mod.copyIdInMenus) SheetButton(
+                     leadingContent = {
+                         Icon(
+                             painter = StoatIcons.CopyId.painter(),
+diff --git a/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/Theme.kt b/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/Theme.kt
+index 01d2fc01..4fad5a85 100644
+--- a/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/Theme.kt
++++ b/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/Theme.kt
+@@ -160,8 +160,24 @@ fun getColorScheme(
+ 
+     SystemBarAppearance(isDark = colorSchemeIsDark)
+ 
+-    if (colourOverrides == null) return colorScheme
+-    return colourOverrides.applyTo(colorScheme)
++    // Karma (paridade web): cor de destaque + contraste
++    val accent = when (chat.stoat.mod.ModThemePrefs.accentColor) {
++        "purple" -> androidx.compose.ui.graphics.Color(0xFF8B5CF6)
++        "blue" -> androidx.compose.ui.graphics.Color(0xFF3B82F6)
++        "green" -> androidx.compose.ui.graphics.Color(0xFF22C55E)
++        "orange" -> androidx.compose.ui.graphics.Color(0xFFF97316)
++        "pink" -> androidx.compose.ui.graphics.Color(0xFFEC4899)
++        "red" -> androidx.compose.ui.graphics.Color(0xFFEF4444)
++        else -> null
++    }
++    var scheme = if (accent != null) colorScheme.copy(primary = accent) else colorScheme
++    if (chat.stoat.mod.ModThemePrefs.contrast != "normal") {
++        val fg = if (colorSchemeIsDark) androidx.compose.ui.graphics.Color.White
++            else androidx.compose.ui.graphics.Color.Black
++        scheme = scheme.copy(onSurface = fg, onBackground = fg, onSurfaceVariant = fg)
++    }
++    if (colourOverrides == null) return scheme
++    return colourOverrides.applyTo(scheme)
+ }
+ 
+ /** Whether the active theme is dark, including themes that follow the system setting. */
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsRoleEditor.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsRoleEditor.kt
+index 59bf8ba0..f2732047 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsRoleEditor.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsRoleEditor.kt
+@@ -553,6 +553,9 @@ fun ServerSettingsRoleEditor(
+             return@SettingsPage
+         }
+ 
++        // Karma (paridade web): copiar ID do cargo
++        chat.stoat.mod.ModCopyIdRow(roleId)
++
+         if (roleId != DefaultRoleId) {
+             RolePreview(viewModel.roleName, viewModel.colour, viewModel.iconModel)
+ 
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/sheets/ChannelContextSheet.kt b/shared/src/commonMain/kotlin/chat/stoat/sheets/ChannelContextSheet.kt
+index 641367b4..4a1a193c 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/sheets/ChannelContextSheet.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/sheets/ChannelContextSheet.kt
+@@ -122,6 +122,9 @@ fun ChannelContextSheet(
+         }
+     )
+ 
++    // Karma (paridade web): convite, link, notificações, apagar/sair
++    chat.stoat.mod.ModChannelMenuExtras(channelId, onHideSheet)
++
+     if (channel.channelType == ChannelType.DirectMessage) {
+         SheetButton(
+             headlineContent = { Text(text = stringResource(Res.string.close_dm)) },
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/sheets/MemberContextSheet.kt b/shared/src/commonMain/kotlin/chat/stoat/sheets/MemberContextSheet.kt
+index fe8af3a0..5e79b65b 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/sheets/MemberContextSheet.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/sheets/MemberContextSheet.kt
+@@ -126,7 +126,8 @@ fun ColumnScope.ServerMemberContextSheet(
+ 
+     if (server == null || channel == null) return
+ 
+-    // TODO add something useful (moderation actions)
++    // Karma (paridade web): mencionar e enviar DM
++    chat.stoat.mod.ModMemberMenuExtras(userId, dismissSheet)
+ 
+     // TODO replace with something useful (currently so that your sheet is not empty if you don't have permissions)
+     SheetButton(
+diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Message.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Message.kt
+index 9bc3f62a..c068dbb9 100644
+--- a/core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Message.kt
++++ b/core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Message.kt
+@@ -18,6 +18,11 @@ suspend fun unreact(channelId: String, messageId: String, emoji: String) {
+     StoatHttp.delete("/channels/$channelId/messages/$messageId/reactions/$emoji".api())
+ }
+ 
++// Karma (paridade web): remover todas as reações (moderação)
++suspend fun clearReactions(channelId: String, messageId: String) {
++    StoatHttp.delete("/channels/$channelId/messages/$messageId/reactions".api()).throwIfFailed()
++}
++
+ suspend fun pinMessage(channelId: String, messageId: String) {
+     StoatHttp.post("/channels/$channelId/messages/$messageId/pin".api()).throwIfFailed()
+ }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt b/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt
+index 521795ef..0dcdca85 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt
+@@ -200,6 +200,9 @@ fun ServerContextSheet(
+             HorizontalDivider()
+         }
+ 
++        // Karma (paridade web): criar convite pelo menu
++        chat.stoat.mod.ModServerMenuExtras(serverId, onHideSheet)
++
+         SheetButton(
+             leadingContent = {
+                 Icon(

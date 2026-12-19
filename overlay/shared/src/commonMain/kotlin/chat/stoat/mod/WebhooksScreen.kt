@@ -160,6 +160,16 @@ fun WebhooksScreen(navigator: Navigator, channelId: String) {
                 }
                 else -> {
                     val webhook = selected!!
+                    ModAvatarPickerRow { avatarId ->
+                        scope.launch {
+                            runCatching {
+                                val updated = chat.stoat.api.routes.webhooks
+                                    .editChannelWebhookAvatar(webhook, avatarId)
+                                webhooks = webhooks.map { if (it.id == updated.id) updated else it }
+                                selected = updated
+                            }.onFailure { message = it.message }
+                        }
+                    }
                     ListItem(
                         headlineContent = {
                             Text(stringResource(Res.string.mod_webhooks_rename))

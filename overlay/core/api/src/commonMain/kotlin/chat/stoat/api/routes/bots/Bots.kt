@@ -153,3 +153,35 @@ suspend fun requestBotDiscover(botId: String) {
 suspend fun cancelBotDiscover(botId: String) {
     StoatHttp.delete("/bots/$botId/discover".api()).ensureSuccess("cancel discover")
 }
+
+// Karma (paridade web): Discover de servidor, análogo ao de bot.
+suspend fun fetchServerDiscoverStatus(serverId: String): DiscoverRequestStatus? {
+    val res = StoatHttp.get("/servers/$serverId/discover".api())
+    if (res.status.value == 404) return null
+    val body = res.ensureSuccess("fetch server discover status")
+    return StoatJson.decodeFromString(DiscoverRequestStatus.serializer(), body)
+}
+
+suspend fun requestServerDiscover(serverId: String) {
+    StoatHttp.put("/servers/$serverId/discover".api()).ensureSuccess("request server discover")
+}
+
+suspend fun cancelServerDiscover(serverId: String) {
+    StoatHttp.delete("/servers/$serverId/discover".api()).ensureSuccess("cancel server discover")
+}
+
+// Karma (paridade web): renomear sessão.
+suspend fun renameSession(sessionId: String, name: String) {
+    StoatHttp.patch("/auth/session/$sessionId".api()) {
+        contentType(ContentType.Application.Json)
+        setBody("""{"name":${StoatJson.encodeToString(kotlinx.serialization.serializer<String>(), name)}}""")
+    }.ensureSuccess("rename session")
+}
+
+// Karma (paridade web): avatar do bot.
+suspend fun editBotAvatar(botId: String, avatarId: String) {
+    StoatHttp.patch("/users/$botId".api()) {
+        contentType(ContentType.Application.Json)
+        setBody("""{"avatar":${StoatJson.encodeToString(kotlinx.serialization.serializer<String>(), avatarId)}}""")
+    }.ensureSuccess("edit bot avatar")
+}

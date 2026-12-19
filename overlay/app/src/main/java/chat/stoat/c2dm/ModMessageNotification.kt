@@ -346,6 +346,8 @@ internal fun postMessageNotification(
                 // Rajada no mesmo canal: alerta na primeira, atualiza em silêncio.
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
+                // Karma (paridade web): som de mensagem configurável
+                .setSilent(!chat.stoat.mod.Mod.soundMessage)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 builder.setShortcutId(shortcutId)
