@@ -36,6 +36,10 @@ object Mod {
     var reduceMotion by mutableStateOf(false)
     var onReduceMotionChanged: ((Boolean) -> Unit)? = null
 
+    // Karma (acessibilidade do web): botão de enviar sempre visível.
+    var alwaysShowSendButton by mutableStateOf(false)
+    var onAlwaysShowSendButtonChanged: ((Boolean) -> Unit)? = null
+
 }
 
 interface ModUi {

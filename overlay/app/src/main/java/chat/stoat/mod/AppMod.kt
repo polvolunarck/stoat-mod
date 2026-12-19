@@ -25,6 +25,10 @@ object AppMod {
         val prefs = app.getSharedPreferences("karma", android.content.Context.MODE_PRIVATE)
         Mod.reduceMotion = prefs.getBoolean("reduceMotion", false)
         Mod.onReduceMotionChanged = { prefs.edit().putBoolean("reduceMotion", it).apply() }
+        Mod.alwaysShowSendButton = prefs.getBoolean("alwaysShowSendButton", false)
+        Mod.onAlwaysShowSendButtonChanged = {
+            prefs.edit().putBoolean("alwaysShowSendButton", it).apply()
+        }
         Mod.onLogout = {
             // stoat-mod (relay): logout tira inscrição/registro e rotaciona
             // as chaves; serviço permanente para na hora, como antes.

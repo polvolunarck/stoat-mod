@@ -1342,18 +1342,20 @@ index fdf71032d8f230b73e3f37a6d4ce4c462e3bec82..835567fa286ccc2fc23ae24439e8642a
  )
 \ No newline at end of file
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt b/shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt
-index 592aba2df4ff73e6a1a5b03869a517dab22504f4..d53d4ba4d14135b1de3e0d52708c7b121f1f6ca2 100644
+index 592aba2d..862c25ed 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt
-@@ -79,6 +79,7 @@ import chat.stoat.screens.chat.ChannelMessageJump
+@@ -79,6 +79,9 @@ import chat.stoat.screens.chat.ChannelMessageJump
  import chat.stoat.screens.chat.ChannelPinsScreen
  import chat.stoat.screens.chat.ChannelSearchScreen
  import chat.stoat.screens.chat.ChatRouterScreen
++import chat.stoat.mod.BotsScreen
 +import chat.stoat.mod.MentionsScreen
++import chat.stoat.mod.WebhooksScreen
  import chat.stoat.screens.chat.standalone.CatchUpScreen
  import chat.stoat.screens.chat.views.channel.ChannelScreen
  import chat.stoat.screens.create.CreateGroupScreen
-@@ -356,6 +357,19 @@ fun AppEntrypoint(
+@@ -356,6 +359,19 @@ fun AppEntrypoint(
                                      if (it.channelId == key.channelId) requestedMessageId =
                                          it.messageId
                                  }
@@ -1373,7 +1375,7 @@ index 592aba2df4ff73e6a1a5b03869a517dab22504f4..d53d4ba4d14135b1de3e0d52708c7b12
                                  ChannelScreen(
                                      channelId = key.channelId,
                                      onToggleDrawer = {},
-@@ -373,6 +387,9 @@ fun AppEntrypoint(
+@@ -373,6 +389,9 @@ fun AppEntrypoint(
  
                          entry<Route.CatchUp> { CatchUpScreen(navigator) }
  
@@ -1383,6 +1385,24 @@ index 592aba2df4ff73e6a1a5b03869a517dab22504f4..d53d4ba4d14135b1de3e0d52708c7b12
                          entry<Route.CreateGroup> { CreateGroupScreen(navigator) }
  
                          entry<Route.Discover> { DiscoverScreen(navigator) }
+@@ -382,6 +401,7 @@ fun AppEntrypoint(
+                             detail<Route.Settings.Account> { _, nav -> AccountSettingsScreen(nav) }
+                             detail<Route.Settings.Profile> { _, nav -> ProfileSettingsScreen(nav) }
+                             detail<Route.Settings.Sessions> { _, nav -> SessionSettingsScreen(nav) }
++                            detail<Route.Settings.Bots> { _, nav -> BotsScreen(nav) }
+                             detail<Route.Settings.Appearance> { _, nav ->
+                                 AppearanceSettingsScreen(
+                                     nav
+@@ -428,6 +448,9 @@ fun AppEntrypoint(
+                                     key.channelId
+                                 )
+                             }
++                            detail<Route.ChannelSettings.Webhooks> { key, nav ->
++                                WebhooksScreen(nav, key.channelId)
++                            }
+                             detail<Route.ChannelSettings.PermissionEditor> { key, nav ->
+                                 ChannelSettingsPermissionEditor(nav, key.channelId, key.roleId)
+                             }
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
 index a01a3b1c3dc213d1f1958ecdaf45128656a3c06c..ff4e61a5ece5337b935ed8fd31d85caa85805821 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt
@@ -1520,7 +1540,7 @@ index 5ca377eb675a4da9f0273228793fda57fe51894b..9eb859081a8bf778869bec3e48d7fb42
          },
          trailingContent = {
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt b/shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt
-index 7c90976cf8e7cd02201b20366046a17a551b0a11..810bb850d854e7f3cb7931e95efe30a68717872e 100644
+index 7c90976c..7580a6be 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt
 @@ -40,6 +40,9 @@ sealed interface Route : NavKey {
@@ -1533,6 +1553,24 @@ index 7c90976cf8e7cd02201b20366046a17a551b0a11..810bb850d854e7f3cb7931e95efe30a6
      @Serializable data object CreateGroup : Route
      @Serializable data object Discover : Route
  
+@@ -50,6 +53,8 @@ sealed interface Route : NavKey {
+         @Serializable data object AccountMfa : Settings
+         @Serializable data object Profile : Settings
+         @Serializable data object Sessions : Settings
++        // Karma: aba de Bots (como no Stoat web)
++        @Serializable data object Bots : Settings
+         @Serializable data object Appearance : Settings
+         @Serializable data object Chat : Settings
+         @Serializable data object Notifications : Settings
+@@ -65,6 +70,8 @@ sealed interface Route : NavKey {
+         @Serializable data class Home(override val channelId: String) : ChannelSettings
+         @Serializable data class Overview(override val channelId: String) : ChannelSettings
+         @Serializable data class Permissions(override val channelId: String) : ChannelSettings
++        // Karma: webhooks do canal (como no Stoat web)
++        @Serializable data class Webhooks(override val channelId: String) : ChannelSettings
+         @Serializable
+         data class PermissionEditor(override val channelId: String, val roleId: String) : ChannelSettings
+     }
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/about/AboutScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/about/AboutScreen.kt
 index d51bf785847abc28f1929a7cdfadc46ab0187a73..50bb3ce0edb9d4b975a57ee10c0634d414ec343a 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/about/AboutScreen.kt
@@ -1874,7 +1912,7 @@ index d2fd7e60c6319b6b7180731310fde03ff153800c..a6f0bfde86a5a43475483b4867e1f7f2
                      }
                  }
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt
-index d3cbcd0d05ba903268c09f51518ba8bdf5dae024..c0df910788d68c6f6bc8bae2dc23b7f3847a4af6 100644
+index d3cbcd0d..fe8c4721 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt
 @@ -34,6 +34,7 @@ import chat.stoat.core.designsystem.icons.StoatIcons
@@ -1885,7 +1923,16 @@ index d3cbcd0d05ba903268c09f51518ba8bdf5dae024..c0df910788d68c6f6bc8bae2dc23b7f3
  import chat.stoat.persistence.KVStorage
  import chat.stoat.platform.InviteLinks
  import chat.stoat.shared.resources.Res
-@@ -49,8 +50,6 @@ import chat.stoat.shared.resources.settings_category_last
+@@ -41,6 +42,8 @@ import chat.stoat.shared.resources.about
+ import chat.stoat.shared.resources.back
+ import chat.stoat.shared.resources.logout
+ import chat.stoat.shared.resources.settings
++import chat.stoat.shared.resources.mod_bots
++import chat.stoat.shared.resources.mod_bots_description
+ import chat.stoat.shared.resources.settings_account
+ import chat.stoat.shared.resources.settings_appearance
+ import chat.stoat.shared.resources.settings_category_account
+@@ -49,8 +52,6 @@ import chat.stoat.shared.resources.settings_category_last
  import chat.stoat.shared.resources.settings_category_miscellaneous
  import chat.stoat.shared.resources.settings_changelog
  import chat.stoat.shared.resources.settings_chat
@@ -1894,7 +1941,7 @@ index d3cbcd0d05ba903268c09f51518ba8bdf5dae024..c0df910788d68c6f6bc8bae2dc23b7f3
  import chat.stoat.shared.resources.settings_language
  import chat.stoat.shared.resources.settings_notifications
  import chat.stoat.shared.resources.settings_profile
-@@ -67,6 +66,7 @@ internal suspend fun clearCurrentSession(kvStorage: KVStorage) {
+@@ -67,6 +68,7 @@ internal suspend fun clearCurrentSession(kvStorage: KVStorage) {
      kvStorage.remove("selfAvatarUrl")
      LoadedSettings.reset()
      StoatAPI.logout()
@@ -1902,7 +1949,41 @@ index d3cbcd0d05ba903268c09f51518ba8bdf5dae024..c0df910788d68c6f6bc8bae2dc23b7f3
  }
  
  class SettingsScreenViewModel(
-@@ -339,22 +339,6 @@ fun SettingsScreen(
+@@ -160,7 +162,6 @@ fun SettingsScreen(
+                     )
+                     Spacer(Modifier.height(2.dp))
+                     SettingsListItem(
+-                        last = true,
+                         headlineContent = { Text(text = stringResource(Res.string.settings_sessions)) },
+                         leadingContent = {
+                             SettingsIcon {
+@@ -175,6 +176,25 @@ fun SettingsScreen(
+                             .testTag("settings_view_sessions")
+                             .clickable { navigator.navigate(Route.Settings.Sessions) }
+                     )
++                    Spacer(Modifier.height(2.dp))
++                    // Karma: aba de Bots (como no Stoat web)
++                    SettingsListItem(
++                        last = true,
++                        headlineContent = { Text(text = stringResource(Res.string.mod_bots)) },
++                        supportingContent = { Text(text = stringResource(Res.string.mod_bots_description)) },
++                        leadingContent = {
++                            SettingsIcon {
++                                Icon(
++                                    painter = StoatIcons.Bot.painter(),
++                                    contentDescription = null,
++                                )
++                            }
++                        },
++                        detailRoute = Route.Settings.Bots,
++                        modifier = Modifier
++                            .testTag("settings_view_bots")
++                            .clickable { navigator.navigate(Route.Settings.Bots) }
++                    )
+ 
+                     ListHeader {
+                         Text(stringResource(Res.string.settings_category_general))
+@@ -339,22 +359,6 @@ fun SettingsScreen(
                              .clickable { navigator.navigate(Route.Changelog("latest")) }
                      )
                      Spacer(Modifier.height(2.dp))
@@ -2121,19 +2202,22 @@ index fce3193c..9b5d37bd 100644
              )
          }
 diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/AppearanceSettingsScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/AppearanceSettingsScreen.kt
-index 1b5e8808..2a8266b9 100644
+index 1b5e8808..3818c56a 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/AppearanceSettingsScreen.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/AppearanceSettingsScreen.kt
-@@ -84,5 +84,8 @@
+@@ -83,6 +83,11 @@ import chat.stoat.platform.LocalToaster
+ import chat.stoat.platform.show
  import chat.stoat.shared.resources.Res
  import chat.stoat.shared.resources.back
 +import chat.stoat.shared.resources.mod_accessibility
 +import chat.stoat.shared.resources.mod_reduce_motion
 +import chat.stoat.shared.resources.mod_reduce_motion_description
++import chat.stoat.shared.resources.mod_show_send_button
++import chat.stoat.shared.resources.mod_show_send_button_description
  import chat.stoat.shared.resources.settings_appearance
  import chat.stoat.shared.resources.settings_appearance_avatar_shape
  import chat.stoat.shared.resources.settings_appearance_avatar_shape_description
-@@ -414,6 +417,33 @@ fun AppearanceSettingsScreen(
+@@ -414,6 +419,55 @@ fun AppearanceSettingsScreen(
                      Text(stringResource(Res.string.settings_appearance_message_composer_blur))
                  }
  
@@ -2158,6 +2242,28 @@ index 1b5e8808..2a8266b9 100644
 +                        Text(stringResource(Res.string.mod_reduce_motion))
 +                        Text(
 +                            stringResource(Res.string.mod_reduce_motion_description),
++                            style = MaterialTheme.typography.bodySmall,
++                            color = MaterialTheme.colorScheme.onSurfaceVariant,
++                        )
++                    }
++                }
++                ListItem(
++                    trailingContent = {
++                        Switch(
++                            checked = chat.stoat.mod.Mod.alwaysShowSendButton,
++                            onCheckedChange = null
++                        )
++                    },
++                    modifier = Modifier.clickable {
++                        val novo = !chat.stoat.mod.Mod.alwaysShowSendButton
++                        chat.stoat.mod.Mod.alwaysShowSendButton = novo
++                        chat.stoat.mod.Mod.onAlwaysShowSendButtonChanged?.invoke(novo)
++                    }
++                ) {
++                    Column {
++                        Text(stringResource(Res.string.mod_show_send_button))
++                        Text(
++                            stringResource(Res.string.mod_show_send_button_description),
 +                            style = MaterialTheme.typography.bodySmall,
 +                            color = MaterialTheme.colorScheme.onSurfaceVariant,
 +                        )
@@ -2651,3 +2757,61 @@ diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageFie
                                          onAddAttachment()
                                      }
                                  }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+index 6f1891b1..673f3a4b 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+@@ -1630,7 +1630,7 @@ fun ChannelScreen(
+                                                                     !Platform.usesMouseAndKeyboard()
+                                                             }
+                                                         },
+-                                                        forceSendButton = viewModel.draftAttachments.isNotEmpty(),
++                                                        forceSendButton = viewModel.draftAttachments.isNotEmpty() || chat.stoat.mod.Mod.alwaysShowSendButton,
+                                                         canAttach = (channelPermissions has PermissionBit.UploadFiles) && viewModel.editingMessage == null,
+                                                         serverId = viewModel.channel?.server,
+                                                         channelId = channelId,
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/channel/ChannelSettingsHome.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/channel/ChannelSettingsHome.kt
+index 2144c011..7fc38e62 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/channel/ChannelSettingsHome.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/channel/ChannelSettingsHome.kt
+@@ -58,6 +58,7 @@ import chat.stoat.shared.resources.channel_settings_delete_confirm_yes
+ import chat.stoat.shared.resources.channel_settings_header
+ import chat.stoat.shared.resources.channel_settings_overview
+ import chat.stoat.shared.resources.channel_settings_permissions
++import chat.stoat.shared.resources.mod_webhooks
+ import kotlinx.coroutines.launch
+ import org.jetbrains.compose.resources.stringResource
+ 
+@@ -197,6 +198,32 @@ fun ChannelSettingsHome(navigator: Navigator, channelId: String) {
+                         )
+                     }
+ 
++                    if (permissions.hasPermission(PermissionBit.ManageWebhooks)) {
++                        Spacer(Modifier.height(2.dp))
++                        SettingsListItem(
++                            last = !showDelete,
++                            headlineContent = {
++                                Text(text = stringResource(Res.string.mod_webhooks))
++                            },
++                            leadingContent = {
++                                SettingsIcon {
++                                    Icon(
++                                        painter = StoatIcons.Webhook.painter(),
++                                        contentDescription = null,
++                                    )
++                                }
++                            },
++                            detailRoute = Route.ChannelSettings.Webhooks(channelId),
++                            modifier = Modifier
++                                .testTag("channel_settings_view_webhooks")
++                                .clickable {
++                                    channel.id?.let {
++                                        navigator.navigate(Route.ChannelSettings.Webhooks(it))
++                                    }
++                                }
++                        )
++                    }
++
+                     if (showDelete) {
+                         Spacer(Modifier.height(2.dp))
+                         SettingsListItem(
