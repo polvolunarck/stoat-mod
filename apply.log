@@ -1,0 +1,79 @@
+Copying overlay into source ...
+Applying patches/hooks.patch ...
+Applied patch to 'app/build.gradle.kts' cleanly.
+Applied patch to 'app/src/main/AndroidManifest.xml' cleanly.
+Applied patch to 'app/src/main/java/chat/stoat/AppAPIHost.kt' cleanly.
+Applied patch to 'app/src/main/java/chat/stoat/StoatApplication.kt' cleanly.
+Applied patch to 'app/src/main/java/chat/stoat/c2dm/ChannelRegistrator.kt' cleanly.
+Applied patch to 'app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt' cleanly.
+Applied patch to 'app/src/main/res/values/strings.xml' cleanly.
+Applied patch to 'core/api/src/androidMain/kotlin/chat/stoat/api/realtime/RealtimeConnectionMonitor.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPIHost.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/realtime/frames/receivable/ReceivableFrames.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/settings/SyncedSettings.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/unreads/Unreads.kt' cleanly.
+Applied patch to 'core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/ColourOverrides.kt' cleanly.
+Applied patch to 'core/model/src/commonMain/kotlin/chat/stoat/core/model/data/OverridableColourScheme.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/composables/voice/VoiceParticipant.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/about/AboutScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/changelogs/ReadChangelogScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/chat/ChatRouterScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/OverviewScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/ui/theme/OverridableColourScheme.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEmbed.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/AppearanceSettingsScreen.kt' cleanly.
+error: repository lacks the necessary blob to perform 3-way merge.
+Falling back to direct application...
+error: repository lacks the necessary blob to perform 3-way merge.
+Falling back to direct application...
+error: repository lacks the necessary blob to perform 3-way merge.
+Falling back to direct application...
+error: repository lacks the necessary blob to perform 3-way merge.
+Falling back to direct application...
+error: repository lacks the necessary blob to perform 3-way merge.
+Falling back to direct application...
+error: repository lacks the necessary blob to perform 3-way merge.
+Falling back to direct application...
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/channel/ChannelSettingsHome.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/composables/chat/Message.kt' cleanly.
+Applied patch to 'app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt' cleanly.
+Applied patch to 'app/src/main/java/chat/stoat/composables/voice/VoiceSoundPlayer.kt' cleanly.
+Applied patch to 'app/src/main/java/chat/stoat/voice/VoiceCallManager.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Channel.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/AppEntrypoint.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/navigation/Route.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/channel/ChannelSettingsOverview.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsHome.kt' cleanly.
+Applied patch to 'core/model/src/commonMain/kotlin/chat/stoat/core/model/schemas/Invites.kt' cleanly.
+Applied patch to 'shared/src/androidMain/kotlin/chat/stoat/composables/chat/MessageTime.android.kt' cleanly.
+error: patch failed: shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEmbed.kt:159
+Falling back to direct application...
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/SessionSettingsScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsInvites.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ServerRail.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/LanguagePickerSettingsScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/SettingsScreen.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/sheets/MessageContextSheet.kt' cleanly.
+Applied patch to 'core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/theme/Theme.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsRoleEditor.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/sheets/ChannelContextSheet.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/sheets/MemberContextSheet.kt' cleanly.
+Applied patch to 'core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Message.kt' cleanly.
+Applied patch to 'shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt' cleanly.
+Installing Karma icon ...
+Setting versionCode from run number ...
+70:        versionName = "2.0.3-karma.95"
+69:        versionCode = 2000095
+Done.
