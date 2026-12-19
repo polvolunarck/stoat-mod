@@ -2395,3 +2395,260 @@ diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/
                                                          shape = RoundedCornerShape(16.dp),
                                                          containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                                          tonalElevation = 6.dp,
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+@@ -67,6 +67,7 @@
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.ModalBottomSheet
+ import androidx.compose.material3.Scaffold
++import androidx.compose.material3.Surface
+ import androidx.compose.material3.SheetValue
+ import androidx.compose.material3.SmallFloatingActionButton
+ import androidx.compose.material3.SnackbarDuration
+@@ -108,11 +109,16 @@
+ import androidx.compose.ui.text.style.LineHeightStyle
+ import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.text.style.TextOverflow
+-import androidx.compose.ui.unit.DpOffset
+ import androidx.compose.ui.unit.IntOffset
++import androidx.compose.ui.unit.IntRect
++import androidx.compose.ui.unit.IntSize
++import androidx.compose.ui.unit.LayoutDirection
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.em
+ import androidx.compose.ui.unit.sp
++import androidx.compose.ui.window.Popup
++import androidx.compose.ui.window.PopupPositionProvider
++import androidx.compose.ui.window.PopupProperties
+ import androidx.compose.ui.zIndex
+ import chat.stoat.api.StoatAPI
+ import chat.stoat.api.internals.ChannelUtils
+@@ -1552,6 +1558,7 @@
+                                                                     ChannelScreenActivePane.AttachmentPicker
+                                                             }
+                                                         },
++                                                        attachmentMenuKeepsKeyboard = attachmentPickerAsDropdown,
+                                                         onCommitAttachment = { file ->
+                                                             processFile(file)
+                                                         },
+@@ -1766,89 +1773,118 @@
+                                                         },
+                                                     )
+ 
+-                                                    // Karma: menu de anexos arredondado, itens
+-                                                    // Câmera/Fotos/Vídeos/Arquivos igual ao Muse.
+-                                                    // Offset pra cima (altura do menu + do
+-                                                    // compositor) pra abrir acima do campo e
+-                                                    // do teclado, sem fechar o teclado: sem
+-                                                    // isso ele abre pra baixo, atrás do IME.
+-                                                    DropdownMenu(
+-                                                        expanded = viewModel.activePane == ChannelScreenActivePane.AttachmentPicker && attachmentPickerAsDropdown,
+-                                                        onDismissRequest = {
+-                                                            viewModel.activePane =
+-                                                                ChannelScreenActivePane.None
+-                                                        },
+-                                                        offset = DpOffset(
+-                                                            x = 0.dp,
+-                                                            y = -(232.dp + with(density) {
+-                                                                messageFieldHeightPx.toDp()
+-                                                            })
+-                                                        ),
+-                                                        shape = RoundedCornerShape(16.dp),
+-                                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+-                                                        tonalElevation = 6.dp,
+-                                                        shadowElevation = 6.dp,
+-                                                    ) {
+-                                                        DropdownMenuItem(
+-                                                            leadingIcon = {
+-                                                                Icon(
+-                                                                    painter = StoatIcons.TakePhoto.painter(),
+-                                                                    contentDescription = null // Provided by text below
++                                                    // Karma: menu de anexos flutuante (Câmera/Fotos/
++                                                    // Vídeos/Arquivos, igual ao Muse) ancorado no
++                                                    // compositor: a posição vem do layout — o
++                                                    // PopupPositionProvider encosta a base do menu
++                                                    // no topo do campo, sem altura estimada e sem
++                                                    // fechar o teclado (focusable = false).
++                                                    if (viewModel.activePane == ChannelScreenActivePane.AttachmentPicker && attachmentPickerAsDropdown) {
++                                                        Popup(
++                                                            popupPositionProvider = object : PopupPositionProvider {
++                                                                override fun calculatePosition(
++                                                                    anchorBounds: IntRect,
++                                                                    windowSize: IntSize,
++                                                                    layoutDirection: LayoutDirection,
++                                                                    popupContentSize: IntSize
++                                                                ): IntOffset = IntOffset(
++                                                                    x = anchorBounds.left + with(density) { 8.dp.roundToPx() },
++                                                                    y = anchorBounds.top - popupContentSize.height -
++                                                                        with(density) { 8.dp.roundToPx() }
+                                                                 )
+                                                             },
+-                                                            text = { Text(stringResource(Res.string.mod_attach_camera)) },
+-                                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+-                                                            onClick = {
+-                                                                openCameraCallback()
++                                                            onDismissRequest = {
+                                                                 viewModel.activePane =
+                                                                     ChannelScreenActivePane.None
+-                                                            }
+-                                                        )
+-                                                        DropdownMenuItem(
+-                                                            leadingIcon = {
+-                                                                Icon(
+-                                                                    painter = StoatIcons.PhotoLibrary.painter(),
+-                                                                    contentDescription = null // Provided by text below
+-                                                                )
+                                                             },
+-                                                            text = { Text(stringResource(Res.string.mod_attach_photos)) },
+-                                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+-                                                            onClick = {
+-                                                                openPhotosPickerCallback()
+-                                                                viewModel.activePane =
+-                                                                    ChannelScreenActivePane.None
+-                                                            }
+-                                                        )
+-                                                        DropdownMenuItem(
+-                                                            leadingIcon = {
+-                                                                Icon(
+-                                                                    painter = StoatIcons.Play.painter(),
+-                                                                    contentDescription = null // Provided by text below
+-                                                                )
+-                                                            },
+-                                                            text = { Text(stringResource(Res.string.mod_attach_videos)) },
+-                                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+-                                                            onClick = {
+-                                                                openVideosPickerCallback()
+-                                                                viewModel.activePane =
+-                                                                    ChannelScreenActivePane.None
+-                                                            }
+-                                                        )
+-                                                        DropdownMenuItem(
+-                                                            leadingIcon = {
+-                                                                Icon(
+-                                                                    painter = StoatIcons.AttachFile.painter(),
+-                                                                    contentDescription = null // Provided by text below
+-                                                                )
+-                                                            },
+-                                                            text = { Text(stringResource(Res.string.mod_attach_files)) },
+-                                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+-                                                            onClick = {
+-                                                                openDocumentPickerCallback()
+-                                                                viewModel.activePane =
+-                                                                    ChannelScreenActivePane.None
++                                                            properties = PopupProperties(focusable = false)
++                                                        ) {
++                                                            Surface(
++                                                                shape = RoundedCornerShape(16.dp),
++                                                                color = MaterialTheme.colorScheme.surfaceContainer,
++                                                                tonalElevation = 6.dp,
++                                                                shadowElevation = 6.dp,
++                                                                modifier = Modifier.width(220.dp)
++                                                            ) {
++                                                                Column(
++                                                                    modifier = Modifier.padding(vertical = 8.dp)
++                                                                ) {
++                                                                    Row(
++                                                                    modifier = Modifier
++                                                                        .fillMaxWidth()
++                                                                        .clickable {
++                                                                            openCameraCallback()
++                                                                            viewModel.activePane =
++                                                                                ChannelScreenActivePane.None
++                                                                        }
++                                                                        .padding(horizontal = 20.dp, vertical = 14.dp),
++                                                                    verticalAlignment = Alignment.CenterVertically
++                                                                ) {
++                                                                    Icon(
++                                                                        painter = StoatIcons.TakePhoto.painter(),
++                                                                        contentDescription = null
++                                                                    )
++                                                                    Spacer(Modifier.width(16.dp))
++                                                                    Text(stringResource(Res.string.mod_attach_camera))
++                                                                }
++                                                                Row(
++                                                                    modifier = Modifier
++                                                                        .fillMaxWidth()
++                                                                        .clickable {
++                                                                            openPhotosPickerCallback()
++                                                                            viewModel.activePane =
++                                                                                ChannelScreenActivePane.None
++                                                                        }
++                                                                        .padding(horizontal = 20.dp, vertical = 14.dp),
++                                                                    verticalAlignment = Alignment.CenterVertically
++                                                                ) {
++                                                                    Icon(
++                                                                        painter = StoatIcons.PhotoLibrary.painter(),
++                                                                        contentDescription = null
++                                                                    )
++                                                                    Spacer(Modifier.width(16.dp))
++                                                                    Text(stringResource(Res.string.mod_attach_photos))
++                                                                }
++                                                                Row(
++                                                                    modifier = Modifier
++                                                                        .fillMaxWidth()
++                                                                        .clickable {
++                                                                            openVideosPickerCallback()
++                                                                            viewModel.activePane =
++                                                                                ChannelScreenActivePane.None
++                                                                        }
++                                                                        .padding(horizontal = 20.dp, vertical = 14.dp),
++                                                                    verticalAlignment = Alignment.CenterVertically
++                                                                ) {
++                                                                    Icon(
++                                                                        painter = StoatIcons.Play.painter(),
++                                                                        contentDescription = null
++                                                                    )
++                                                                    Spacer(Modifier.width(16.dp))
++                                                                    Text(stringResource(Res.string.mod_attach_videos))
++                                                                }
++                                                                Row(
++                                                                    modifier = Modifier
++                                                                        .fillMaxWidth()
++                                                                        .clickable {
++                                                                            openDocumentPickerCallback()
++                                                                            viewModel.activePane =
++                                                                                ChannelScreenActivePane.None
++                                                                        }
++                                                                        .padding(horizontal = 20.dp, vertical = 14.dp),
++                                                                    verticalAlignment = Alignment.CenterVertically
++                                                                ) {
++                                                                    Icon(
++                                                                        painter = StoatIcons.AttachFile.painter(),
++                                                                        contentDescription = null
++                                                                    )
++                                                                    Spacer(Modifier.width(16.dp))
++                                                                    Text(stringResource(Res.string.mod_attach_files))
++                                                                }
++                                                                }
+                                                             }
+-                                                        )
++                                                        }
++                                                    }
+                                                     }
+                                                 }
+                                             } else {
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt
+--- a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt
+@@ -301,6 +301,8 @@
+     initialValueDirtyMarker: Any = Unit,
+     cancelEdit: () -> Unit = {},
+     onFocusChange: (Boolean) -> Unit = {},
++    // Karma: menu de anexos flutuante abre acima do compositor sem fechar o teclado
++    attachmentMenuKeepsKeyboard: Boolean = false,
+     onSendVoiceMessage: ((Recording) -> Boolean)? = null,
+     contentBeforeInput: @Composable ColumnScope.() -> Unit = {},
+ ) {
+@@ -788,7 +790,10 @@
+                                 .clickable(enabled = !isRecordingVoiceMessage) {
+                                     if (!editMode) {
+                                         // hide keyboard because it's annoying
+-                                        focusManager.clearFocus()
++                                        // (Karma: no menu flutuante o teclado fica)
++                                        if (!attachmentMenuKeepsKeyboard) {
++                                            focusManager.clearFocus()
++                                        }
+                                         onAddAttachment()
+                                     }
+                                 }
