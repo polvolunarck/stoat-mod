@@ -59,6 +59,16 @@ import chat.stoat.shared.resources.mod_gif_tap_to_play
 import chat.stoat.shared.resources.mod_gif_tap_to_play_description
 import chat.stoat.shared.resources.mod_group_spacing
 import chat.stoat.shared.resources.mod_members
+import chat.stoat.shared.resources.mod_camera_external
+import chat.stoat.shared.resources.mod_camera_back
+import chat.stoat.shared.resources.mod_camera_front
+import chat.stoat.shared.resources.mod_mic_usb
+import chat.stoat.shared.resources.mod_mic_bluetooth
+import chat.stoat.shared.resources.mod_mic_wired
+import chat.stoat.shared.resources.mod_mic_builtin
+import chat.stoat.shared.resources.mod_device_default
+import chat.stoat.shared.resources.mod_camera
+import chat.stoat.shared.resources.mod_microphone
 import chat.stoat.shared.resources.mod_message_size
 import chat.stoat.shared.resources.mod_noise_suppression
 import chat.stoat.shared.resources.mod_quick_switch
@@ -230,6 +240,29 @@ fun ModVoiceSettingsScreen(navigator: Navigator) {
             ModChoiceRow(
                 Res.string.mod_screen_share_quality, Mod.screenShareQuality,
                 listOf("480p", "720p", "1080p"), "screenShareQuality",
+            )
+            // Karma (paridade web): microfone/câmera guardados. Tocar
+            // alterna entre padrão do sistema e os aparelhos que o
+            // Android enxerga (lista vem da ponte do AppMod).
+            ModDeviceChoiceRow(
+                title = Res.string.mod_microphone,
+                devices = Mod.micDevices(),
+                currentKey = Mod.micDeviceKey,
+                label = { key -> modMicLabel(key) },
+                onSelect = { key ->
+                    Mod.setPref("micDeviceKey", key)
+                    Mod.onMicDeviceSelected?.invoke(key)
+                },
+            )
+            ModDeviceChoiceRow(
+                title = Res.string.mod_camera,
+                devices = Mod.cameraDevices(),
+                currentKey = Mod.cameraDeviceKey,
+                label = { key -> modCameraLabel(key) },
+                onSelect = { key ->
+                    Mod.setPref("cameraDeviceKey", key)
+                    Mod.onCameraDeviceSelected?.invoke(key)
+                },
             )
             ModSoundsSection()
         }
@@ -577,6 +610,8 @@ fun ModChannelMenuExtras(channelId: String, onHideSheet: suspend () -> Unit) {
         }
         chat.stoat.api.settings.ModNotificationSettings.setChannelLevel(channelId, next)
     }
+    // Karma (paridade web): transferir dono do grupo
+    ModTransferGroupEntry(channelId, onHideSheet)
     if (channel.channelType == chat.stoat.core.model.schemas.ChannelType.Group) {
         row(Res.string.mod_leave_group) {
             chat.stoat.api.routes.channel.leaveDeleteOrCloseChannel(channelId)
@@ -746,4 +781,61 @@ fun ModServerMenuExtras(serverId: String, onHideSheet: suspend () -> Unit) {
             }
         },
     )
+}
+
+/** Rótulo do microfone guardado ("tipo|nome"), igual ao da chamada. */
+@Composable
+fun modMicLabel(key: String): String {
+    if (key.isEmpty()) return stringResource(Res.string.mod_device_default)
+    val name = key.substringAfter('|', "")
+    val base = when (key.substringBefore('|')) {
+        "builtin" -> stringResource(Res.string.mod_mic_builtin)
+        "wired" -> stringResource(Res.string.mod_mic_wired)
+        "bluetooth" -> stringResource(Res.string.mod_mic_bluetooth)
+        "usb" -> stringResource(Res.string.mod_mic_usb)
+        else -> name
+    }
+    return if (name.isNotBlank() && key.substringBefore('|') != "builtin" && base != name) {
+        "$base ($name)"
+    } else {
+        base
+    }
+}
+
+/** Rótulo da câmera guardada ("frente|id"). */
+@Composable
+fun modCameraLabel(key: String): String {
+    if (key.isEmpty()) return stringResource(Res.string.mod_device_default)
+    return when (key.substringBefore('|')) {
+        "front" -> stringResource(Res.string.mod_camera_front)
+        "back" -> stringResource(Res.string.mod_camera_back)
+        else -> stringResource(Res.string.mod_camera_external)
+    }
+}
+
+@Composable
+fun ModDeviceChoiceRow(
+    title: StringResource,
+    devices: List<String>,
+    currentKey: String,
+    label: @Composable (String) -> String,
+    onSelect: (String) -> Unit,
+) {
+    if (devices.isEmpty()) return
+    val options = listOf("") + devices
+    ListItem(
+        modifier = Modifier.clickable {
+            val next = options[(options.indexOf(currentKey) + 1).mod(options.size)]
+            onSelect(next)
+        },
+    ) {
+        Column {
+            Text(stringResource(title))
+            Text(
+                label(currentKey),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }

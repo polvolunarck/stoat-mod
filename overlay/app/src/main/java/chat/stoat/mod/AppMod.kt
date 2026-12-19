@@ -48,6 +48,15 @@ object AppMod {
         Mod.autoGain = prefs.getBoolean("autoGain", true)
         Mod.pushToTalk = prefs.getBoolean("pushToTalk", false)
         Mod.screenShareQuality = prefs.getString("screenShareQuality", "720p") ?: "720p"
+        Mod.micDeviceKey = prefs.getString("micDeviceKey", "") ?: ""
+        Mod.cameraDeviceKey = prefs.getString("cameraDeviceKey", "") ?: ""
+        // Karma (paridade web): enumerar/aplicar microfone e câmera.
+        Mod.micDevices = { ModVoiceDevices.micDeviceKeys(app) }
+        Mod.cameraDevices = { ModVoiceDevices.cameraDeviceKeys(app) }
+        Mod.onMicDeviceSelected = { key -> ModVoiceDevices.applyMicDevice(app, key) }
+        Mod.onCameraDeviceSelected = { key -> ModVoiceDevices.applyCameraDevice(key) }
+        // Karma (paridade web): colar imagem da área de transferência.
+        ModClipboardImage.install(app)
         Mod.accentColor = prefs.getString("accentColor", "default") ?: "default"
         Mod.contrast = prefs.getString("contrast", "normal") ?: "normal"
         Mod.onPrefChanged = { key, value ->

@@ -3410,3 +3410,417 @@ index 521795ef..0dcdca85 100644
          SheetButton(
              leadingContent = {
                  Icon(
+diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/internals/Roles.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/internals/Roles.kt
+index 4fa0fc7b..7d27136d 100644
+--- a/core/api/src/commonMain/kotlin/chat/stoat/api/internals/Roles.kt
++++ b/core/api/src/commonMain/kotlin/chat/stoat/api/internals/Roles.kt
+@@ -72,6 +72,12 @@ object Roles {
+     }
+ 
+     fun permissionFor(server: Server, member: Member): Long {
++        // Karma (paridade web): ver como cargo simula por baixo de
++        // dono/privilegiado, só para o próprio usuário neste servidor.
++        if (ViewAsRole.isActiveFor(server.id) && member.id?.user == StoatAPI.selfId) {
++            return ViewAsRole.serverPermissions(server)
++        }
++
+         val user = StoatAPI.userCache[member.id?.user] ?: return 0L
+ 
+         if (user.privileged == true) return PermissionBit.GrantAllSafe.value
+@@ -87,7 +93,11 @@ object Roles {
+ 
+     // mirrors calculate_channel_permissions in stoatchat/crates/core/permissions/src/impl.rs
+     fun permissionFor(channel: Channel, user: User? = null, member: Member? = null): Long {
+-        if (user?.privileged == true) return PermissionBit.GrantAllSafe.value
++        // Karma (paridade web): na simulação, privilegiado também
++        // enxerga como o cargo (o ramo do canal de servidor decide).
++        val simulating = ViewAsRole.isActiveFor(channel.server) &&
++            (user?.id == StoatAPI.selfId || member?.id?.user == StoatAPI.selfId)
++        if (user?.privileged == true && !simulating) return PermissionBit.GrantAllSafe.value
+ 
+         return when (channel.channelType) {
+             ChannelType.SavedMessages -> BitDefaults.SavedMessages
+@@ -104,6 +114,13 @@ object Roles {
+                 // FIXME this is a stupid patch to prevent it from showing "no permission" on a channel on launch
+                     ?: return PermissionBit.GrantAllSafe.value
+ 
++                // Karma (paridade web): ver como cargo.
++                if (ViewAsRole.isActiveFor(server.id) &&
++                    (user?.id ?: member?.id?.user) == StoatAPI.selfId
++                ) {
++                    return ViewAsRole.channelPermissions(channel, server)
++                }
++
+                 if (server.owner == user?.id) return PermissionBit.GrantAllSafe.value
+ 
+                 val chMember = member ?: StoatAPI.members.getMember(
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ChannelSideDrawer.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ChannelSideDrawer.kt
+index d0ea9475..a31a34ad 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ChannelSideDrawer.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ChannelSideDrawer.kt
+@@ -773,6 +773,9 @@ fun ChannelSideDrawer(
+                 }
+             }
+ 
++            // Karma (paridade web): faixa da prévia "ver como cargo"
++            chat.stoat.mod.ModViewAsRoleBanner(currentServer)
++
+             if (currentServer == null) {
+                 DirectMessagesChannelListRenderer(
+                     currentDestination,
+@@ -1421,6 +1424,20 @@ private fun serverDrawerEntries(
+                 val id = entry.channel.id ?: return@forEach
+                 if (!seenChannels.add(id)) return@forEach
+ 
++                // Karma (paridade web): na prévia "ver como cargo",
++                // canal sem ViewChannel some da lista (e a categoria
++                // vazia não ganha cabeçalho).
++                if (chat.stoat.api.internals.ViewAsRole.isActiveFor(serverId)) {
++                    val server = StoatAPI.serverCache[serverId]
++                    if (server != null &&
++                        !chat.stoat.api.internals.ViewAsRole.canViewChannel(
++                            entry.channel, server
++                        )
++                    ) {
++                        return@forEach
++                    }
++                }
++
+                 pendingHeader?.let { add(ServerDrawerEntry(it, visible = true)) }
+                 pendingHeader = null
+                 val visible = !collapsed || id == currentChannelId || (
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/internals/extensions/Permissions.kt b/shared/src/commonMain/kotlin/chat/stoat/internals/extensions/Permissions.kt
+index 4facf969..287bd189 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/internals/extensions/Permissions.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/internals/extensions/Permissions.kt
+@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
+ import chat.stoat.api.StoatAPI
+ import chat.stoat.api.internals.PermissionBit
+ import chat.stoat.api.internals.Roles
++import chat.stoat.api.internals.ViewAsRole
+ import chat.stoat.api.routes.server.fetchMember
+ 
+ @Composable
+@@ -19,7 +20,10 @@ fun rememberChannelPermissions(channelId: String, key1: Any = Unit): MutableLong
+     val selfId = StoatAPI.selfId
+     val channel = StoatAPI.channelCache[channelId]
+ 
+-    LaunchedEffect(channelId, key1, selfId, channel) {
++    // Karma (paridade web): ver como cargo entra nas chaves para a
++    // UI recalcular ao ligar/desligar a simulação.
++    val simulating = ViewAsRole.serverId to ViewAsRole.roleIds
++    LaunchedEffect(channelId, key1, selfId, channel, simulating) {
+         if (StoatAPI.selfId == null) return@LaunchedEffect
+         if (StoatAPI.userCache[StoatAPI.selfId] == null) return@LaunchedEffect
+         if (StoatAPI.channelCache[channelId] == null) return@LaunchedEffect
+@@ -46,13 +50,21 @@ fun rememberServerPermissions(serverId: String, key1: Any = Unit): State<Long?>
+     val server = StoatAPI.serverCache[serverId]
+     val selfUser = selfId?.let(StoatAPI.userCache::get)
+ 
+-    LaunchedEffect(serverId, key1, selfId, selfUser, server) {
++    val simulating = ViewAsRole.serverId to ViewAsRole.roleIds
++    LaunchedEffect(serverId, key1, selfId, selfUser, server, simulating) {
+         permissions.value = null
+ 
+         if (server == null || selfId == null) {
+             return@LaunchedEffect
+         }
+ 
++        // Karma (paridade web): simulando, nem dono nem privilegiado
++        // ganham tudo — vale o cálculo do cargo.
++        if (ViewAsRole.isActiveFor(serverId)) {
++            permissions.value = ViewAsRole.serverPermissions(server)
++            return@LaunchedEffect
++        }
++
+         if (server.owner == selfId) {
+             permissions.value = PermissionBit.GrantAllSafe.value
+             return@LaunchedEffect
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt b/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt
+index 7ff4ac95..519dfa48 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/sheets/ServerContextSheet.kt
+@@ -204,6 +204,9 @@ fun ServerContextSheet(
+         // Karma (paridade web): criar convite pelo menu
+         chat.stoat.mod.ModServerMenuExtras(serverId, onHideSheet)
+ 
++        // Karma (paridade web): ver como cargo
++        chat.stoat.mod.ModViewAsRoleMenuEntry(serverId, onHideSheet)
++
+         SheetButton(
+             leadingContent = {
+                 Icon(
+diff --git a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt b/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
+index b845e747..988bacf7 100644
+--- a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
++++ b/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
+@@ -551,10 +551,23 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
+                             modifier = Modifier
+                                 .clip(MaterialTheme.shapes.extraSmall)
+                                 .clickable {
+-                                    (room.localParticipant
++                                    val cameraTrack = room.localParticipant
+                                         .getTrackPublication(Track.Source.CAMERA)
+-                                        ?.track as? LocalVideoTrack)
+-                                        ?.switchCamera()
++                                        ?.track as? LocalVideoTrack
++                                    cameraTrack?.switchCamera()
++                                    // Karma: virar a câmera também guarda
++                                    // a escolha para as próximas chamadas.
++                                    cameraTrack?.options?.deviceId?.let { deviceId ->
++                                        val key = chat.stoat.mod.Mod.cameraDevices()
++                                            .firstOrNull {
++                                                it.substringAfter('|') == deviceId
++                                            }
++                                        if (key != null) {
++                                            chat.stoat.mod.Mod.setPref(
++                                                "cameraDeviceKey", key
++                                            )
++                                        }
++                                    }
+                                 }
+                         ) {
+                             Text(stringResource(Res.string.voice_action_flip_camera))
+@@ -644,6 +657,8 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
+                     }
+                 }
+             }
++            // Karma (paridade web): microfone/câmera escolhidos
++            chat.stoat.mod.ModVoiceDevicePickers()
+             // Karma (paridade web): botão segurar para falar
+             if (chat.stoat.mod.Mod.pushToTalk) {
+                 Button(
+diff --git a/app/src/main/java/chat/stoat/voice/VoiceCallManager.kt b/app/src/main/java/chat/stoat/voice/VoiceCallManager.kt
+index dddbc4e3..36e254af 100644
+--- a/app/src/main/java/chat/stoat/voice/VoiceCallManager.kt
++++ b/app/src/main/java/chat/stoat/voice/VoiceCallManager.kt
+@@ -249,6 +249,10 @@ object VoiceCallManager {
+                     echoCancellation = chat.stoat.mod.Mod.echoCancellation,
+                     autoGainControl = chat.stoat.mod.Mod.autoGain,
+                 ),
++                // Karma (paridade web): câmera escolhida e guardada.
++                videoTrackCaptureDefaults = LocalVideoTrackOptions(
++                    deviceId = chat.stoat.mod.ModVoiceDevices.selectedCameraId(),
++                ),
+                 screenShareTrackCaptureDefaults = LocalVideoTrackOptions(
+                     isScreencast = true,
+                     captureParams = when (chat.stoat.mod.Mod.screenShareQuality) {
+@@ -270,6 +274,9 @@ object VoiceCallManager {
+             val connection = fetchVoiceToken(channelId) ?: return@launch
+             try {
+                 newRoom.connect(connection.url, connection.token)
++                // Karma (paridade web): microfone escolhido e guardado.
++                chat.stoat.mod.Mod.onMicDeviceSelected
++                    ?.invoke(chat.stoat.mod.Mod.micDeviceKey)
+                 newRoom.localParticipant.setMicrophoneEnabled(!chat.stoat.mod.Mod.pushToTalk)
+             } catch (e: Exception) {
+                 Logger.withTag("VoiceCallManager").e { "Could not connect to LiveKit room\n" + e.stackTraceToString() }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ChannelSideDrawer.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ChannelSideDrawer.kt
+index a31a34ad..55a1f7ff 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ChannelSideDrawer.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/composables/screens/chat/drawer/ChannelSideDrawer.kt
+@@ -346,6 +346,29 @@ fun ChannelSideDrawer(
+     }
+ 
+     var channelContextSheetTarget by remember { mutableStateOf<String?>(null) }
++    // Karma (paridade web): menu da categoria no toque longo
++    var categoryContextSheetTarget by remember {
++        mutableStateOf<chat.stoat.core.model.schemas.Category?>(null)
++    }
++
++    if (categoryContextSheetTarget != null && currentServer != null) {
++        val categorySheetState = rememberBottomSheetState(
++            initialValue = SheetValue.Hidden
++        )
++        ModalBottomSheet(
++            sheetState = categorySheetState,
++            onDismissRequest = { categoryContextSheetTarget = null }
++        ) {
++            chat.stoat.mod.ModCategoryContextSheet(
++                serverId = currentServer,
++                category = categoryContextSheetTarget!!,
++                onHideSheet = {
++                    categorySheetState.hide()
++                    categoryContextSheetTarget = null
++                }
++            )
++        }
++    }
+ 
+     if (channelContextSheetTarget != null) {
+         val channelContextSheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+@@ -792,6 +815,7 @@ fun ChannelSideDrawer(
+                     drawerState,
+                     channelListState,
+                     onOpenChannelContextSheet = { channelContextSheetTarget = it },
++                    onOpenCategoryContextSheet = { categoryContextSheetTarget = it },
+                     serverId = currentServer
+                 )
+             }
+@@ -992,6 +1016,7 @@ fun ColumnScope.ServerChannelListRenderer(
+     drawerState: DrawerState?,
+     channelListState: LazyListState,
+     onOpenChannelContextSheet: (String) -> Unit,
++    onOpenCategoryContextSheet: (chat.stoat.core.model.schemas.Category) -> Unit = {},
+     serverId: String
+ ) {
+     val scope = rememberCoroutineScope()
+@@ -1085,6 +1110,9 @@ fun ColumnScope.ServerChannelListRenderer(
+                         CategoryItem(
+                             category = channelOrCat.category,
+                             collapsed = collapsed,
++                            onLongClick = {
++                                onOpenCategoryContextSheet(channelOrCat.category)
++                            },
+                             onToggle = {
+                                 if (categoryId != null) scope.launch {
+                                     CollapsedCategoriesProvider.toggle(serverId, categoryId)
+@@ -1361,12 +1389,14 @@ private fun VoiceChannelParticipantRow(
+     }
+ }
+ 
++@OptIn(ExperimentalFoundationApi::class)
+ @Composable
+ fun CategoryItem(
+     category: Category,
+     collapsed: Boolean,
+     onToggle: () -> Unit,
+     modifier: Modifier = Modifier,
++    onLongClick: () -> Unit = {},
+ ) {
+     val chevronRotation by animateFloatAsState(if (collapsed) -90f else 0f)
+     val clickLabel = stringResource(
+@@ -1378,7 +1408,12 @@ fun CategoryItem(
+             .fillMaxWidth()
+             .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)
+             .clip(MaterialTheme.shapes.medium)
+-            .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onToggle)
++            .combinedClickable(
++                onClickLabel = clickLabel,
++                role = Role.Button,
++                onClick = onToggle,
++                onLongClick = onLongClick,
++            )
+             .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)
+     ) {
+         Text(
+diff --git a/core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Channel.kt b/core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Channel.kt
+index 3b5d17f5..a74be5c0 100644
+--- a/core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Channel.kt
++++ b/core/api/src/commonMain/kotlin/chat/stoat/api/routes/channel/Channel.kt
+@@ -248,6 +248,8 @@ suspend fun patchChannel(
+     remove: List<String>? = null,
+     nsfw: Boolean? = null,
+     slowmode: Long? = null,
++    // Karma (paridade web): transferir dono do grupo
++    owner: String? = null,
+     pure: Boolean = false
+ ) {
+     val body = mutableMapOf<String, JsonElement>()
+@@ -281,6 +283,10 @@ suspend fun patchChannel(
+         body["slowmode"] = StoatJson.encodeToJsonElement(Long.serializer(), slowmode)
+     }
+ 
++    if (owner != null) {
++        body["owner"] = StoatJson.encodeToJsonElement(String.serializer(), owner)
++    }
++
+     val response = StoatHttp.patch("/channels/$channelId".api()) {
+         contentType(ContentType.Application.Json)
+         setBody(
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsBans.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsBans.kt
+index 78af7d80..ebc9ed8b 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsBans.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/settings/server/ServerSettingsBans.kt
+@@ -271,6 +271,11 @@ fun ServerSettingsBans(
+             return@SettingsPage
+         }
+ 
++        // Karma (paridade web): banir por ID
++        chat.stoat.mod.ModBanByIdRow(serverId) {
++            viewModel.load(serverId, force = true)
++        }
++
+         BanList(
+             entries = entries,
+             loading = viewModel.loading,
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Embed.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Embed.kt
+index e5248f8b..b2465407 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Embed.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/Embed.kt
+@@ -53,6 +53,13 @@ fun RegularEmbed(
+     val embedLink = (embed.originalURL ?: embed.url)?.takeIf { it.isNotBlank() }
+     val isYouTube = embed.special?.type == "YouTube"
+     val handlesSpecialMedia = specialEmbedHandlesMedia(embed)
++    // Karma (paridade web): YouTube/Spotify por URL quando o January
++    // não marcou o embed como special.
++    val urlEmbed = if (embed.special == null) {
++        chat.stoat.mod.modUrlEmbed(embedLink)
++    } else {
++        null
++    }
+     val stripeBrush = embed.colour?.let { BrushCompat.parseColour(it) }
+         ?: defaultSpecialAccentColour(embed.special)?.let { Brush.solidColor(it) }
+         ?: Brush.solidColor(MaterialTheme.colorScheme.primary)
+@@ -198,7 +205,7 @@ fun RegularEmbed(
+         }
+ 
+         // Image
+-        if (!handlesSpecialMedia) {
++        if (!handlesSpecialMedia && urlEmbed == null) {
+             embed.image?.let {
+                 val imageUrl =
+                     it.url?.takeIf { u -> u.isNotBlank() && !u.endsWith(".svg", ignoreCase = true) }
+@@ -230,6 +237,14 @@ fun RegularEmbed(
+             }
+         }
+ 
++        // Karma (paridade web): player inline do fallback por URL
++        if (urlEmbed != null) {
++            if (hasTitleRow || hasDescription || siteLabel != null) {
++                Spacer(modifier = Modifier.height(8.dp))
++            }
++            chat.stoat.mod.ModUrlEmbedPlayer(urlEmbed)
++        }
++
+         // Special embed
+         if (embed.special != null) {
+             if (handlesSpecialMedia && (hasTitleRow || hasDescription || siteLabel != null || creatorName != null)) {
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt
+index 359d93a3..4bfe99d8 100644
+--- a/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/composables/chat/MessageField.kt
+@@ -582,6 +582,11 @@ fun MessageField(
+     ) {
+         contentBeforeInput()
+ 
++        // Karma (paridade web): colar imagem da área de transferência
++        if (canAttach && !editMode) {
++            chat.stoat.mod.ModPasteImageChip(onPaste = onCommitAttachment)
++        }
++
+         AnimatedVisibility(
+             visible = autocompleteSuggestions.isNotEmpty(),
+             enter = expandIn(initialSize = { full ->
+@@ -846,6 +851,21 @@ fun MessageField(
+                             .focusRequester(focusRequester)
+                             .receiveCommittedFiles(onCommitAttachment)
+                             .onPreviewKeyEvent {
++                                // Karma (paridade web): Ctrl+V cola a
++                                // imagem do clipboard como anexo; sem
++                                // imagem, o colar de texto segue normal.
++                                if (it.type == KeyEventType.KeyDown &&
++                                    it.key == Key.V &&
++                                    (it.isCtrlPressed || it.isMetaPressed) &&
++                                    canAttach && !editMode
++                                ) {
++                                    val pasted = chat.stoat.mod.Mod
++                                        .clipboardImageFile()
++                                    if (pasted != null) {
++                                        onCommitAttachment(pasted)
++                                        return@onPreviewKeyEvent true
++                                    }
++                                }
+                                 val plainEnter = it.key == Key.Enter &&
+                                         !it.isShiftPressed &&
+                                         !it.isAltPressed &&

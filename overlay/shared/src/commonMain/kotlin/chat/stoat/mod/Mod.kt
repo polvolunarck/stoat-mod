@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import io.github.vinceglb.filekit.PlatformFile
 
 object Mod {
     var activeChannelId: String? = null // canal aberto na tela
@@ -60,6 +61,25 @@ object Mod {
     var autoGain by mutableStateOf(true)
     var pushToTalk by mutableStateOf(false)
     var screenShareQuality by mutableStateOf("720p")
+    // Karma (paridade web): microfone/câmera escolhidos, persistidos.
+    // Chave vazia = padrão do sistema. A chave do microfone é
+    // "tipo|nome do produto" (o id do Android muda entre boots); a da
+    // câmera é "frente|id" do Camera2, estável no aparelho.
+    var micDeviceKey by mutableStateOf("")
+    var cameraDeviceKey by mutableStateOf("")
+    // Ponte shared -> Android para enumerar/aplicar dispositivos.
+    // Sem implementação (iOS/desktop), as listas vêm vazias e as
+    // linhas de seleção somem da tela de Voz e Vídeo.
+    var micDevices: () -> List<String> = { emptyList() }
+    var cameraDevices: () -> List<String> = { emptyList() }
+    var onMicDeviceSelected: ((String) -> Unit)? = null
+    var onCameraDeviceSelected: ((String) -> Unit)? = null
+
+    // Karma (paridade web): colar imagem da área de transferência.
+    // O AppMod observa o clipboard e expõe a imagem atual, se houver;
+    // a versão muda a cada troca para o compositor reavaliar.
+    var clipboardImageVersion by mutableStateOf(0)
+    var clipboardImageFile: () -> PlatformFile? = { null }
     var accentColor: String
         get() = ModThemePrefs.accentColor
         set(value) { ModThemePrefs.accentColor = value }
@@ -87,6 +107,8 @@ object Mod {
             "autoGain" -> autoGain = value as Boolean
             "pushToTalk" -> pushToTalk = value as Boolean
             "screenShareQuality" -> screenShareQuality = value as String
+            "micDeviceKey" -> micDeviceKey = value as String
+            "cameraDeviceKey" -> cameraDeviceKey = value as String
             "accentColor" -> accentColor = value as String
             "contrast" -> contrast = value as String
         }
