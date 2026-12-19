@@ -358,9 +358,10 @@ fun BotsScreen(navigator: Navigator) {
                         },
                         modifier = Modifier.clickable { tokenVisible = !tokenVisible },
                     )
-                    if (tokenVisible && bot.token != null) {
+                    val botToken = bot.token
+                    if (tokenVisible && botToken != null) {
                         Text(
-                            bot.token,
+                            botToken,
                             fontFamily = FontFamily.Monospace,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         )
@@ -371,7 +372,7 @@ fun BotsScreen(navigator: Navigator) {
                             modifier = Modifier.clickable {
                                 scope.launch {
                                     clipboard.setClipEntry(
-                                        plainTextClipEntry("Bot token", bot.token)
+                                        plainTextClipEntry("Bot token", botToken)
                                     )
                                     message = copiedText
                                 }
