@@ -634,7 +634,7 @@ fun ModMessageMenuExtras(
             onClick = {
                 scope.launch {
                     runCatching {
-                        chat.stoat.api.routes.channel.clearReactions(message.channel, message.id!!)
+                        chat.stoat.api.routes.channel.clearReactions(message.channel!!, message.id!!)
                     }
                     onHideSheet()
                 }

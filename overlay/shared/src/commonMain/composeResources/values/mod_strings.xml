@@ -132,7 +132,7 @@
     <string name="mod_gif_tap_to_play_description">GIFs stay still until tapped</string>
     <string name="mod_date_format">Date format</string>
     <string name="mod_time_format">Time format</string>
-    <string name="mod_voice_settings">Voice & Video</string>
+    <string name="mod_voice_settings">Voice &amp; Video</string>
     <string name="mod_sounds">Sounds</string>
     <string name="mod_sound_message">Message received</string>
     <string name="mod_sound_mute">Mute / unmute</string>

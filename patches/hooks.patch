@@ -2902,15 +2902,17 @@ diff --git a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt b/app/
 index 87b0b7bd..c2a85714 100644
 --- a/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
 +++ b/app/src/main/java/chat/stoat/composables/voice/VoiceSheet.kt
-@@ -79,6 +79,7 @@ import chat.stoat.core.designsystem.icons.StoatIcons
+@@ -79,6 +79,9 @@ import chat.stoat.core.designsystem.icons.StoatIcons
  import chat.stoat.core.designsystem.icons.painter
  import chat.stoat.core.model.util.UserVoiceState
  import chat.stoat.shared.resources.Res
++import androidx.compose.foundation.gestures.detectTapGestures
++import androidx.compose.ui.input.pointer.pointerInput
 +import chat.stoat.shared.resources.mod_ptt_hold
  import chat.stoat.shared.resources.unknown
  import chat.stoat.shared.resources.voice_action_deafen
  import chat.stoat.shared.resources.voice_action_disconnect
-@@ -639,6 +640,26 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
+@@ -639,6 +642,26 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
                      }
                  }
              }
@@ -2921,8 +2923,8 @@ index 87b0b7bd..c2a85714 100644
 +                    modifier = Modifier
 +                        .padding(horizontal = 16.dp)
 +                        .height(56.dp)
-+                        .androidx.compose.ui.input.pointer.pointerInput(Unit) {
-+                            androidx.compose.foundation.gestures.detectTapGestures(
++                        .pointerInput(Unit) {
++                            detectTapGestures(
 +                                onPress = {
 +                                    VoiceCallManager.setPushToTalkHeld(true)
 +                                    tryAwaitRelease()
@@ -2982,7 +2984,7 @@ index 007bfc92..da28b82e 100644
                      isScreencast = true,
 -                    captureParams = ScreenSharePresets.H720_FPS30.capture
 +                    captureParams = when (chat.stoat.mod.Mod.screenShareQuality) {
-+                        "480p" -> ScreenSharePresets.H480_FPS30.capture
++                        "480p" -> ScreenSharePresets.H720_FPS15.capture
 +                        "1080p" -> ScreenSharePresets.H1080_FPS30.capture
 +                        else -> ScreenSharePresets.H720_FPS30.capture
 +                    }
@@ -3143,7 +3145,16 @@ diff --git a/shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEm
 index fce3193c..23d150de 100644
 --- a/shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEmbed.kt
 +++ b/shared/src/commonMain/kotlin/chat/stoat/composables/gifbox/GifboxEmbed.kt
-@@ -122,6 +122,7 @@ fun GifboxEmbed(
+@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.layout.ContentScale
+@@ -122,6 +124,7 @@ fun GifboxEmbed(
      onLongClick: () -> Unit,
      modifier: Modifier = Modifier,
  ) {
@@ -3151,7 +3162,7 @@ index fce3193c..23d150de 100644
      val video = embed.video?.takeIf { !it.url.isNullOrBlank() }
      val image = embed.image?.takeIf { !it.url.isNullOrBlank() }
      if (video == null && image == null) return
-@@ -139,7 +140,13 @@ fun GifboxEmbed(
+@@ -139,7 +142,13 @@ fun GifboxEmbed(
              .clip(MaterialTheme.shapes.medium)
              .background(MaterialTheme.colorScheme.surfaceContainerHigh)
              .semantics { embed.title?.let { contentDescription = it } }
@@ -3166,7 +3177,7 @@ index fce3193c..23d150de 100644
  
          if (video != null) {
              val proxied = !GifboxEmbeds.isGifbox(embed)
-@@ -159,7 +166,7 @@ fun GifboxEmbed(
+@@ -159,7 +168,7 @@ fun GifboxEmbed(
                  url = asJanuaryProxyUrl(image.url!!),
                  description = embed.title,
                  contentScale = ContentScale.Crop,
