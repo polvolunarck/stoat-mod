@@ -2432,7 +2432,7 @@ diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/
                                                          onCommitAttachment = { file ->
                                                              processFile(file)
                                                          },
-@@ -1766,89 +1773,118 @@
+@@ -1766,89 +1773,117 @@
                                                          },
                                                      )
  
@@ -2624,7 +2624,6 @@ diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/
                                                              }
 -                                                        )
 +                                                        }
-+                                                    }
                                                      }
                                                  }
                                              } else {
