@@ -2328,3 +2328,70 @@ diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/
                                                                  viewModel.activePane =
                                                                      ChannelScreenActivePane.None
                                                              }
+diff --git a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+--- a/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
++++ b/shared/src/commonMain/kotlin/chat/stoat/screens/chat/views/channel/ChannelScreen.kt
+@@ -100,7 +100,6 @@ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.graphics.ColorFilter
+ import androidx.compose.ui.layout.onSizeChanged
+ import androidx.compose.ui.platform.LocalDensity
+-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+ import androidx.compose.ui.platform.LocalWindowInfo
+ import androidx.compose.ui.text.Placeholder
+ import androidx.compose.ui.text.PlaceholderVerticalAlign
+@@ -109,6 +108,7 @@ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.style.LineHeightStyle
+ import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.DpOffset
+ import androidx.compose.ui.unit.IntOffset
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.em
+@@ -280,7 +280,6 @@ fun ChannelScreen(
+     val scope = rememberCoroutineScope()
+     val toaster = LocalToaster.current
+     val density = LocalDensity.current
+-    val keyboardController = LocalSoftwareKeyboardController.current
+     val physicalKeyboard = hasHardwareKeyboard()
+     val showKeyboardShortcuts = rememberShowKeyboardShortcuts()
+ 
+@@ -1549,14 +1548,6 @@ fun ChannelScreen(
+                                                                 viewModel.activePane =
+                                                                     ChannelScreenActivePane.None
+                                                             } else {
+-                                                                // Karma: o dropdown de anexos não
+-                                                                // participa do handoff teclado/pane;
+-                                                                // sem fechar o teclado ele abre pra
+-                                                                // baixo, atrás do teclado. Fechando,
+-                                                                // ele abre acima do compositor.
+-                                                                if (attachmentPickerAsDropdown) {
+-                                                                    keyboardController?.hide()
+-                                                                }
+                                                                 viewModel.activePane =
+                                                                     ChannelScreenActivePane.AttachmentPicker
+                                                             }
+@@ -1776,13 +1767,23 @@ fun ChannelScreen(
+                                                     )
+ 
+                                                     // Karma: menu de anexos arredondado, itens
+-                                                    // Câmera/Fotos/Vídeos/Arquivos igual ao Muse
++                                                    // Câmera/Fotos/Vídeos/Arquivos igual ao Muse.
++                                                    // Offset pra cima (altura do menu + do
++                                                    // compositor) pra abrir acima do campo e
++                                                    // do teclado, sem fechar o teclado: sem
++                                                    // isso ele abre pra baixo, atrás do IME.
+                                                     DropdownMenu(
+                                                         expanded = viewModel.activePane == ChannelScreenActivePane.AttachmentPicker && attachmentPickerAsDropdown,
+                                                         onDismissRequest = {
+                                                             viewModel.activePane =
+                                                                 ChannelScreenActivePane.None
+                                                         },
++                                                        offset = DpOffset(
++                                                            x = 0.dp,
++                                                            y = -(232.dp + with(density) {
++                                                                messageFieldHeightPx.toDp()
++                                                            })
++                                                        ),
+                                                         shape = RoundedCornerShape(16.dp),
+                                                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                                         tonalElevation = 6.dp,
