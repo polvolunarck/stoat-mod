@@ -1,0 +1,59 @@
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:1 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:2 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:3 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:4 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:5 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:6 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:7 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:9 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:162:1 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:162:4 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:162:7 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:1 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:2 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:3 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:4 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:5 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:6 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:7 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:9 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:302:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:302:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:303:25 Conflicting declarations:
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:306:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:306:4 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:308:25 Conflicting declarations:
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:316:21 No value passed for parameter 'onHydrated'.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:317:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:317:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:409:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:409:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:421:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:421:4 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:439:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:439:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:452:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:452:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:455:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:455:4 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:458:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:458:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:508:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:508:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:524:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:524:4 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:527:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:527:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:814:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:814:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:817:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:817:4 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:821:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:821:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:864:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:864:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:867:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:867:4 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:871:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:871:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+         Syntax error: Expecting member declaration.

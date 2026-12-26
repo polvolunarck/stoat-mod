@@ -1,0 +1,191 @@
+Fetching distribution.
+Downloading https://services.gradle.org/distributions/gradle-9.6.1-bin.zip
+.............10%.............20%..............30%.............40%..............50%.............60%.............70%..............80%.............90%..............100%
+
+Welcome to Gradle 9.6.1!
+
+Here are the highlights of this release:
+ - Improved Configuration Cache hit rates
+ - Additional CLI rendering options
+ - Important project hierarchy lookup deprecations
+
+For more details see https://docs.gradle.org/9.6.1/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.6.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Configuration 'releaseCompileClasspath' was resolved during configuration time.
+This is a build performance and scalability issue.
+See https://github.com/gradle/gradle/issues/2298
+Run with --info for a stacktrace.
+Configuration 'releaseRuntimeClasspath' was resolved during configuration time.
+This is a build performance and scalability issue.
+See https://github.com/gradle/gradle/issues/2298
+Run with --info for a stacktrace.
+> Task :core:model:kmpPartiallyResolvedDependenciesChecker
+> Task :core:model:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:model:jvmProcessResources NO-SOURCE
+> Task :core:model:processJvmMainResources SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:mergeReleaseJniLibFolders
+> Task :shared:androidPreBuild UP-TO-DATE
+> Task :shared:preAndroidMainBuild UP-TO-DATE
+> Task :shared:mergeAndroidMainJniLibFolders
+> Task :shared:mergeAndroidMainNativeLibs NO-SOURCE
+> Task :shared:copyAndroidMainJniLibsProjectOnly
+> Task :core:api:androidPreBuild UP-TO-DATE
+> Task :core:api:preAndroidMainBuild UP-TO-DATE
+> Task :core:api:mergeAndroidMainJniLibFolders
+> Task :core:api:mergeAndroidMainNativeLibs NO-SOURCE
+> Task :core:api:copyAndroidMainJniLibsProjectOnly
+> Task :core:designsystem:androidPreBuild UP-TO-DATE
+> Task :core:designsystem:preAndroidMainBuild UP-TO-DATE
+> Task :core:designsystem:mergeAndroidMainJniLibFolders
+> Task :core:designsystem:mergeAndroidMainNativeLibs NO-SOURCE
+> Task :core:designsystem:copyAndroidMainJniLibsProjectOnly
+> Task :shared:prepareAndroidMainArtProfile
+> Task :core:api:prepareAndroidMainArtProfile
+> Task :core:designsystem:prepareAndroidMainArtProfile
+> Task :core:model:compileKotlinJvm
+> Task :core:model:compileJvmMainJava NO-SOURCE
+> Task :core:model:jvmMainClasses
+> Task :app:mergeReleaseArtProfile
+> Task :core:model:jvmJar
+> Task :app:expandReleaseL8ArtProfileWildcards
+> Task :shared:kmpPartiallyResolvedDependenciesChecker
+> Task :shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :shared:convertXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :shared:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :shared:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
+> Task :shared:generateResourceAccessorsForAndroidMain NO-SOURCE
+> Task :app:mergeReleaseNativeLibs
+> Task :shared:convertXmlValueResourcesForCommonMain
+> Task :shared:copyNonXmlValueResourcesForCommonMain
+> Task :shared:prepareComposeResourcesTaskForCommonMain
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libbarhopper_v3.so, libdatastore_shared_counter.so, libimage_processing_util_jni.so, liblkjingle_peerconnection_so.so, libnoise.so, libratex_ffi.so, libsentry-android.so, libsentry.so, libsurface_util_jni.so. Run with --info option to learn more.
+
+> Task :shared:generateResourceAccessorsForCommonMain
+> Task :app:extractReleaseNativeSymbolTables
+> Task :shared:generateActualResourceCollectorsForAndroidMain
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :shared:generateAndroidMainEmptyResourceFiles
+> Task :shared:copyAndroidMainComposeResourcesToAndroidAssets
+> Task :shared:packageAndroidMainResources
+> Task :shared:generateComposeResClass
+> Task :shared:generateExpectResourceCollectorsForCommonMain
+> Task :core:api:kmpPartiallyResolvedDependenciesChecker
+> Task :core:api:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :shared:parseAndroidMainLocalResources
+> Task :shared:generateAndroidMainRFile
+> Task :core:designsystem:kmpPartiallyResolvedDependenciesChecker
+> Task :core:designsystem:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:designsystem:convertXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :core:designsystem:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :core:designsystem:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
+> Task :core:designsystem:generateResourceAccessorsForAndroidMain NO-SOURCE
+> Task :core:designsystem:prepareComposeResourceSources
+> Task :core:designsystem:convertXmlValueResourcesForCommonMain NO-SOURCE
+> Task :core:designsystem:copyNonXmlValueResourcesForCommonMain
+> Task :core:designsystem:prepareComposeResourcesTaskForCommonMain
+> Task :core:designsystem:generateResourceAccessorsForCommonMain
+> Task :core:designsystem:generateActualResourceCollectorsForAndroidMain
+> Task :core:designsystem:generateAndroidMainEmptyResourceFiles
+> Task :core:designsystem:copyAndroidMainComposeResourcesToAndroidAssets
+> Task :core:designsystem:packageAndroidMainResources
+> Task :core:designsystem:parseAndroidMainLocalResources
+> Task :core:designsystem:generateAndroidMainRFile
+> Task :core:designsystem:generateComposeResClass
+> Task :core:designsystem:generateExpectResourceCollectorsForCommonMain
+> Task :core:api:generateCommonMainDatabaseInterface
+
+> Task :core:designsystem:compileAndroidMain
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/core/designsystem/src/androidMain/kotlin/chat/stoat/core/designsystem/theme/Platform.android.kt:48:20 'var statusBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/components/FormTextField.kt:33:67 'constructor(mask: Char = ...): PasswordVisualTransformation' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to BasicSecureTextField and other SecureTextField composables for password inputs.
+w: file:///home/runner/work/stoat-mod/stoat-mod/source/core/designsystem/src/commonMain/kotlin/chat/stoat/core/designsystem/components/FormTextField.kt:33:103 'fun interface VisualTransformation : Any' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to OutputTransformation.
+
+> Task :core:api:compileAndroidMain FAILED
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:1 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:2 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:3 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:4 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:5 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:6 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:7 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:160:9 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:162:1 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:162:4 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:162:7 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:1 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:2 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:3 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:4 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:5 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:6 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:7 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt:195:9 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:302:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:302:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:303:25 Conflicting declarations:
+local val subFrameType: String
+local val subFrameType: String
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:306:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:306:4 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:308:25 Conflicting declarations:
+local val subFrameType: String
+local val subFrameType: String
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:316:21 No value passed for parameter 'onHydrated'.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:317:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:317:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:409:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:409:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:421:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:421:4 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:439:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:439:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:452:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:452:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:455:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:455:4 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:458:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:458:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:508:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:508:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:524:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:524:4 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:527:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:527:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:814:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:814:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:817:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:817:4 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:821:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:821:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:864:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:864:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:867:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:867:4 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:871:1 Syntax error: Expecting an element.
+e: file:///home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/realtime/RealtimeSocket.kt:871:2 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+
+[Incubating] Problems report is available at: file:///home/runner/work/stoat-mod/stoat-mod/source/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':core:api:compileAndroidMain' (registered by plugin 'com.android.internal.kotlin.multiplatform.library').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: SYNTAX
+       Kotlin compiler error
+         Syntax error: Expecting member declaration.
+         Location: /home/runner/work/stoat-mod/stoat-mod/source/core/api/src/commonMain/kotlin/chat/stoat/api/StoatAPI.kt line 160
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 2m 53s
+48 actionable tasks: 48 executed
